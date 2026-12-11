@@ -25,6 +25,8 @@ for _ in $(seq 40); do
   if ids=$(list_runs); then
     list_ok=1
     [ -n "$ids" ] && break
+  else
+    list_ok=0
   fi
   sleep 15
 done
@@ -52,7 +54,7 @@ while :; do
       echo "run $id $result"
       case "$result" in
         "completed success" | "completed skipped" | "completed neutral") ;;
-        completed\ *) failed="$failed $id" ;;
+        "completed "?*) failed="$failed $id" ;;
         *) errors="$errors $id" ;;
       esac
     else
