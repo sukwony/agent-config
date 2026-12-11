@@ -25,7 +25,7 @@ git clone https://github.com/sukwony/agent-config ~/agent-config
 
 ## 변경 절차
 
-1. 브랜치를 만들어 고치고 PR을 올린다.
+1. 브랜치를 만들어 고치고 PR을 올린다. CI `check-skills`가 모든 `skills/*/SKILL.md`의 frontmatter(YAML 문법, `name`과 디렉터리 이름 일치, `description`)를 검사한다. 로컬에서는 `uv run --no-project --with pyyaml python scripts/check_skills.py`로 실행한다.
 2. 머지는 `gh pr merge --squash --delete-branch --author-email sukwony@gmail.com`으로 한다. GitHub 계정의 기본 이메일이 이 주소가 아니므로 작성자 이메일을 지정한다.
 3. 머지 뒤 `git switch main && git pull --ff-only`를 실행한다.
 
