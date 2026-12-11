@@ -14,3 +14,17 @@
 - 리포에 넣는 내용은 어느 회사·리포에서도 쓸 수 있게 일반화한다. 회사·고객사 이름, 사내 이슈 키, 내부 PR 번호, 내부 문서 이름은 넣지 않는다. 특정 리포에만 해당하는 조건은 그 리포의 `AGENTS.md`·`CLAUDE.md`나 프로젝트 메모리에 둔다.
 - 모든 세션에 항상 적용할 규칙은 `claude/CLAUDE.md`, 특정 작업에서만 쓰는 절차는 `skills/`에 둔다. 최상위 `CLAUDE.md`는 이 파일을 가리키는 symlink다.
 - 커밋 작성자는 `sukwony <sukwony@gmail.com>`이다. `install.sh`가 리포 로컬 git 설정에 넣는다.
+
+## Agent skills
+
+### Issue tracker
+
+이슈는 이 리포의 GitHub Issues에서 관리하고 `gh` CLI로 처리한다. `docs/agents/issue-tracker.md` 참고.
+
+### Triage labels
+
+기본 라벨 다섯 개(`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`)를 그대로 쓴다. `docs/agents/triage-labels.md` 참고.
+
+### Domain docs
+
+single-context 구성이다(루트의 `GLOSSARY.md`와 `docs/adr/`). `docs/agents/domain.md` 참고.
