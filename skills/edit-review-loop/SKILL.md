@@ -66,7 +66,9 @@ PR마다 백그라운드 모니터를 하나 둔다. 사용자 알림을 기다�
 1. 로컬 `main` checkout(worktree가 아닌 원본 clone)에서 `git pull --ff-only`를 실행한다.
 2. 이번 작업에서 만든 worktree와 로컬 브랜치(PR 브랜치, teammate 브랜치, harness가 만든 `worktree-agent-*`)를 지운다.
    - 지우기 전에 worktree에 커밋하지 않은 변경이 없는지 확인한다.
-   - squash merge한 브랜치는 `git branch -d`가 실패한다. `git diff <branch> main`으로 내용이 `main`에 반영됐는지 확인한 뒤 `-D`로 지운다.
+   - squash merge한 브랜치는 `git branch -d`가 실패하므로 아래처럼 확인한 뒤 `-D`로 지운다. `git diff <branch> main`은 머지 뒤 `main`에 다른 커밋이 들어오면 비어 있지 않으므로 확인에 쓰지 않는다.
+     - PR 브랜치: `gh pr view <branch> --json state,headRefOid`에서 `state`가 `MERGED`이고 `headRefOid`가 `git rev-parse <branch>`와 같다. 다르면 push하지 않은 커밋이 있으므로 지우지 않고 사용자에게 알린다.
+     - PR이 없는 브랜치(teammate 브랜치, `worktree-agent-*`): `git merge-base --is-ancestor <branch> <PR의 headRefOid>`가 성공한다. 실패하면 PR에 포함되지 않은 커밋이 있으므로 지우지 않고 사용자에게 알린다.
 3. 이번 작업과 관계없는 worktree·브랜치(이전 세션의 것)는 그대로 두고 사용자에게 목록을 알린다.
 
 **완료 기준**: 로컬 `main`이 `origin/main`과 같고, 이번 작업의 worktree와 브랜치가 남아 있지 않다.

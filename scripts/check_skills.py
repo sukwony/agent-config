@@ -10,12 +10,13 @@ import yaml
 
 
 def check(path: pathlib.Path) -> list[str]:
-    text = path.read_text(encoding="utf-8")
-    parts = text.split("---", 2)
-    if not text.startswith("---") or len(parts) < 3:
+    lines = path.read_text(encoding="utf-8").splitlines()
+    # 여는 줄과 닫는 줄이 모두 정확히 "---"여야 한다. 값 안의 "---"에서 끊지 않는다.
+    end = next((i for i, line in enumerate(lines[1:], 1) if line.rstrip() == "---"), None)
+    if not lines or lines[0].rstrip() != "---" or end is None:
         return ["frontmatter(--- ... ---)가 없다"]
     try:
-        meta = yaml.safe_load(parts[1])
+        meta = yaml.safe_load("\n".join(lines[1:end]))
     except yaml.YAMLError as e:
         return [f"YAML 오류: {e}"]
     if not isinstance(meta, dict):
