@@ -1,6 +1,6 @@
 ---
 name: issue-pane
-description: Jira 이슈마다 지금 pane 옆에 Claude 작업자 pane을 띄워 진행시키고 완료 보고를 받는다. 예: /issue-pane 101 102
+description: "Jira 이슈마다 지금 pane 옆에 Claude 작업자 pane을 띄워 진행시키고 완료 보고를 받는다. 예: /issue-pane 101 102"
 disable-model-invocation: true
 ---
 
