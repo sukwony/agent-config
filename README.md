@@ -33,4 +33,4 @@ git clone https://github.com/sukwony/agent-config ~/agent-config
 
 - 리포에 넣는 내용은 어느 회사·리포에서도 쓸 수 있게 일반화한다. 회사·고객사 이름, 사내 이슈 키, 내부 PR 번호, 내부 문서 이름은 넣지 않는다. 특정 리포에만 해당하는 조건은 그 리포의 `AGENTS.md`·`CLAUDE.md`나 프로젝트 메모리에 둔다.
 - 항상 적용할 규칙은 `CLAUDE.md`, 특정 작업에서만 쓰는 절차는 스킬로 둔다.
-- 커밋 작성자는 `sukwony <sukwony@gmail.com>`이다(리포 로컬 git 설정).
+- 커밋 작성자는 `sukwony <sukwony@gmail.com>`이다. `install.sh`가 리포 로컬 git 설정에 넣는다.
