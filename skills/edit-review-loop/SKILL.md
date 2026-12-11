@@ -59,12 +59,17 @@ PR마다 백그라운드 모니터를 하나 둔다. 사용자 알림을 기다�
 
 ## 6. 머지 뒤 `main` CI 확인
 
-머지 커밋 SHA(`gh pr view <PR> --json mergeCommit -q .mergeCommit.oid`)를 확인하고, 그 커밋의 `main` push run(`gh run list -R <owner>/<repo> -c <SHA> -e push`)을 아래처럼 지켜보게 한다. 결과를 기다리지 않고 바로 7단계로 넘어간다.
+머지 커밋 SHA(`gh pr view <PR> --json mergeCommit -q .mergeCommit.oid`의 40자 전체)의 `main` push CI를 **모니터**로 지켜보게 하고, 결과를 기다리지 않고 바로 7단계로 넘어간다.
 
-- 작업을 맡긴 세션(완료를 보고할 대상)이 있으면: 직접 지켜보지 않는다. 7단계를 마친 뒤 보고하고, 보고에 머지 커밋 SHA를 넣어 맡긴 세션이 지켜보게 한다. 이 세션은 보고 직후 닫힐 수 있다.
-- 보고 대상이 없으면: 백그라운드 모니터를 띄운다. 7단계를 마치면 CI 결과를 기다리지 않고 최종 보고를 한다.
+- 작업을 맡긴 세션의 지시문에 그 세션이 `main` CI를 지켜본다고 적혀 있으면: 모니터를 띄우지 않고, 7단계를 마친 뒤 보고한다. 이 세션은 보고 직후 닫힐 수 있다.
+- 그 밖의 경우: 직접 백그라운드 모니터를 띄우고, 7단계를 마치면 최종 보고를 한다.
 
-**모니터**: `gh run list`로 그 커밋의 push run을 찾고, 찾은 run마다 `gh run watch <run-id> -R <owner>/<repo> --exit-status`로 끝날 때까지 기다린다. 종료 코드가 0이 아니면 실패다. 10분 안에 run이 하나도 생기지 않으면 지켜볼 CI가 없는 것으로 보고 끝낸다. 7단계에서 worktree가 지워져도 동작하도록 `gh` 명령마다 `-R <owner>/<repo>`를 붙이고, 원본 clone이나 worktree 밖의 디렉터리에서 실행한다. CI가 실패했을 때만 보고한다. 0단계에서 찾은 실패 처리 절차가 있으면 따르고, 없으면 원인을 보고한다. revert 여부는 사용자가 결정한다.
+**모니터**: 7단계에서 worktree가 지워져도 동작하도록 원본 clone이나 worktree 밖의 디렉터리에서 실행하고, `gh` 명령마다 `-R <owner>/<repo>`를 붙인다.
+
+1. `gh run list -R <owner>/<repo> -c <SHA> -e push --json databaseId -q '.[].databaseId'`로 run ID를 찾는다. 10분 안에 하나도 생기지 않으면 지켜볼 CI가 없는 것으로 보고 끝낸다.
+2. run마다 `gh run watch <run-id> -R <owner>/<repo> --exit-status --compact -i 30 >/dev/null`로 끝날 때까지 기다린다. 종료 코드가 0이 아니면 실패다.
+3. 목록을 다시 조회해 아직 지켜보지 않은 run이 있으면 2를 반복한다.
+4. 실패한 run이 있을 때만 보고한다. 리포의 `main` CI 실패 처리 절차(0단계에서 찾은 것, 0단계를 하지 않은 세션이면 리포의 `AGENTS.md`·`CLAUDE.md`에서 찾는다)가 있으면 따르고, 없으면 원인을 보고한다. revert 여부는 사용자가 결정한다.
 
 ## 7. 머지 뒤 정리
 
