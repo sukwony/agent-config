@@ -16,7 +16,5 @@
   },
   "advisorModel": "fable",
   "tui": "fullscreen",
-  "autoMemoryEnabled": true,
-  "theme": "light",
-  "agentPushNotifEnabled": true
+  "autoMemoryEnabled": true
 }
