@@ -7,26 +7,17 @@ description: 리포 파일을 고쳐 PR로 머지하는 수정 작업의 진행 
 
 ## 0. 리포 조건 확인
 
-현재 리포의 `AGENTS.md`·`CLAUDE.md`(하위 디렉터리 포함)와 프로젝트 메모리에서 이 절차에 더할 리포 조건을 찾는다.
+현재 리포의 `AGENTS.md`·`CLAUDE.md`(하위 디렉터리 포함)와 프로젝트 메모리에서 이 절차에 더할 리포 조건을 찾는다: rebase 기준(예: 특정 디렉터리가 `main`에서 바뀌면 rebase), 머지 승인 조건(CODEOWNERS, 브랜치 보호), `main` CI 실패 처리 절차, worktree 만들기와 정리 방법, PR·커밋 형식(제목, 이슈 키).
 
-- rebase 기준(예: 특정 디렉터리가 `main`에서 바뀌면 rebase)
-- 머지 승인 조건(CODEOWNERS, 브랜치 보호)
-- `main` CI 실패 처리 절차
-- worktree 만들기와 정리 방법
-- PR·커밋 형식(제목, 이슈 키)
-
-**완료 기준**: 아래 1~7단계마다 적용할 리포 조건을 말할 수 있다. 해당 조건이 없는 단계는 "없음"으로 확인한다. 리포 조건과 이 절차가 다르면 리포 조건을 따른다.
+**완료 기준**: 1~7단계마다 적용할 리포 조건을 말할 수 있다(없으면 "없음"). 리포 조건과 이 절차가 다르면 리포 조건을 따른다.
 
 ## 1. 구현
 
-- worktree에서 작업한다.
-- 동작이 바뀌는 코드(기능 추가, 버그 수정)는 `/mattpocock-skills:tdd`로 구현한다. 리팩터링, 문서, 설정, 빌드 스크립트 작업에는 적용하지 않는다.
+worktree에서 작업한다. 동작이 바뀌는 코드(기능 추가, 버그 수정)는 `/mattpocock-skills:tdd`로 구현한다.
 
 ## 2. 리뷰 반복
 
-1. teammate를 spawn해 변경을 리뷰받는다.
-2. 꼭 고쳐야 하는 항목(MUST-FIX)만 고친다.
-3. 고친 것이 있으면 다시 리뷰받는다. 다시 리뷰할 때는 이미 고친 항목과 사용자가 결정한 내용을 함께 전한다.
+teammate를 spawn해 변경을 리뷰받고, 꼭 고쳐야 하는 항목(MUST-FIX)만 고친다. 고친 것이 있으면 이미 고친 항목과 사용자가 결정한 내용을 함께 전해 다시 리뷰받는다.
 
 **완료 기준**: 마지막 리뷰에서 MUST-FIX가 0건이다.
 
@@ -36,11 +27,11 @@ PR 본문은 `/mattpocock-skills:pr` 형식으로 쓴다.
 
 ## 4. PR 모니터
 
-PR마다 백그라운드 모니터를 하나 둔다. 사용자 알림을 기다리지 않는다. `gh pr view <PR> --json reviews,reviewDecision,statusCheckRollup,mergeStateStatus`를 폴링하고 상태별로 처리한다.
+PR마다 백그라운드 모니터를 두고, 사용자 알림을 기다리지 않는다. `gh pr view <PR> --json reviews,reviewDecision,statusCheckRollup,mergeStateStatus`를 폴링해 상태별로 처리한다.
 
 | 상태 | 처리 |
 |---|---|
-| `mergeStateStatus`가 `DIRTY`, 또는 0단계의 rebase 기준에 해당 | `origin/main`으로 rebase하고 검사를 다시 실행한 뒤 `--force-with-lease`로 push. `BEHIND`만으로는 rebase하지 않는다(리포 조건이 요구하면 따른다) |
+| `mergeStateStatus`가 `DIRTY`, 또는 0단계의 rebase 기준에 해당 | `origin/main`으로 rebase하고 검사를 다시 실행한 뒤 `--force-with-lease`로 push. `BEHIND`는 리포 조건이 요구할 때만 rebase |
 | CI 실패 | 원인을 고쳐 push |
 | 새 리뷰 `COMMENTED` · `CHANGES_REQUESTED` | 코멘트 내용과 선택지를 사용자에게 보고. 설계 판단이 필요한 항목은 사용자가 결정한 뒤 반영 |
 | 머지 조건 충족 | PR에 `proposed` 상태 ADR이 있으면 `accepted`로 바꾸고, CI 통과 뒤 머지 |
@@ -49,38 +40,33 @@ PR마다 백그라운드 모니터를 하나 둔다. 사용자 알림을 기다�
 
 - CI 통과
 - PR 본문 Merge Danger의 door가 two-way
-- 리포가 승인을 요구하는 파일을 바꿨으면 **유효한 승인**
+- 리포가 승인을 요구하는 파일을 바꿨으면 **유효한 승인**: GitHub 리뷰 상태가 `APPROVED`이고, 승인한 커밋 뒤의 변경이 ADR `accepted` 변경과 기계적 conflict 해소(이름·경로 맞추기)뿐이다. 다른 변경이 있으면 바뀐 점을 PR 코멘트로 남기고 다시 승인받는다. `APPROVED` 표시만으로 판단하지 않는다.
 
-**유효한 승인**: GitHub 리뷰 상태가 `APPROVED`이고, 승인한 커밋 뒤에 ADR `accepted` 변경과 기계적 conflict 해소(이름·경로 맞추기) 말고 다른 변경이 없다. 다른 변경이 있으면 바뀐 점을 PR 코멘트로 남기고 다시 승인받는다. 브랜치 보호가 승인 뒤 변경을 무효로 처리하지 않을 수 있으므로 `APPROVED` 표시만으로 판단하지 않는다.
-
-조건을 충족하면 사용자에게 묻지 않고 머지한다. 이 절차를 따르라는 지시가 PR 생성과 머지의 승인이다.
-
-조건을 충족하지 않으면 머지하지 않고 PR 링크와 이유를 사용자에게 보고한다.
+조건을 충족하면 사용자에게 묻지 않고 머지한다. 이 절차를 따르라는 지시가 PR 생성과 머지의 승인이다. 충족하지 않으면 머지하지 않고 PR 링크와 이유를 사용자에게 보고한다.
 
 ## 6. 머지 뒤 `main` CI 확인
 
-머지 커밋 SHA(`gh pr view <PR> --json mergeCommit -q .mergeCommit.oid`의 40자 전체)의 `main` push CI를 **모니터**로 지켜보게 하고, 결과를 기다리지 않고 바로 7단계로 넘어간다.
+머지 커밋 SHA(`gh pr view <PR> --json mergeCommit -q .mergeCommit.oid`의 40자 전체)의 `main` push CI를 **모니터**에 맡기고, 결과를 기다리지 않고 바로 7단계로 넘어간다.
 
 - 작업을 맡긴 세션의 지시문에 그 세션이 `main` CI를 지켜본다고 적혀 있으면: 모니터를 띄우지 않고, 7단계를 마친 뒤 보고한다. 이 세션은 보고 직후 닫힐 수 있다.
-- 그 밖의 경우: 직접 백그라운드 모니터를 띄우고, 7단계를 마치면 최종 보고를 한다.
+- 그 밖의 경우: 직접 백그라운드 모니터를 띄우고, 7단계를 마친 뒤 최종 보고를 한다.
 
-**모니터**: 7단계에서 worktree가 지워져도 동작하도록 원본 clone이나 worktree 밖의 디렉터리에서 실행하고, `gh` 명령마다 `-R <owner>/<repo>`를 붙인다.
+**모니터**: 원본 clone이나 worktree 밖의 디렉터리에서 실행하고, `gh` 명령마다 `-R <owner>/<repo>`를 붙인다.
 
 1. `gh run list -R <owner>/<repo> -c <SHA> -e push --json databaseId -q '.[].databaseId'`로 run ID를 찾는다. 10분 안에 하나도 생기지 않으면 지켜볼 CI가 없는 것으로 보고 끝낸다.
-2. run마다 `gh run watch <run-id> -R <owner>/<repo> --exit-status --compact -i 30 >/dev/null`로 끝날 때까지 기다린다. 종료 코드는 API 오류에서도 0이 아니므로, 0이 아니면 `gh run view <run-id> -R <owner>/<repo> --json status,conclusion`으로 확인한다. 끝난 run의 `conclusion`이 `success`·`skipped`·`neutral`이 아니면 CI 실패다. 결론을 얻지 못하거나 run이 아직 끝나지 않았으면 CI 실패가 아니라 모니터 오류로 보고한다.
-3. 목록을 다시 조회해 아직 지켜보지 않은 run이 있으면 2를 반복한다.
-4. 실패한 run이나 2의 모니터 오류가 있을 때만 보고한다. 리포의 `main` CI 실패 처리 절차(0단계에서 찾은 것, 0단계를 하지 않은 세션이면 리포의 `AGENTS.md`·`CLAUDE.md`에서 찾는다)가 있으면 따르고, 없으면 원인을 보고한다. revert 여부는 사용자가 결정한다.
+2. 아직 지켜보지 않은 run마다 `gh run watch <run-id> -R <owner>/<repo> --exit-status --compact -i 30 >/dev/null`로 끝날 때까지 기다린다. 종료 코드가 0이 아니면 `gh run view <run-id> -R <owner>/<repo> --json status,conclusion`으로 확인한다. 끝난 run의 `conclusion`이 `success`·`skipped`·`neutral`이 아니면 CI 실패이고, 결론을 얻지 못하거나 run이 아직 끝나지 않았으면 모니터 오류다. 1의 목록을 다시 조회해 새 run이 없을 때까지 반복한다.
+3. CI 실패나 모니터 오류가 있을 때만 보고한다. 리포의 `main` CI 실패 처리 절차(0단계를 하지 않은 세션이면 리포의 `AGENTS.md`·`CLAUDE.md`에서 찾는다)가 있으면 따르고, 없으면 원인을 보고한다. revert 여부는 사용자가 결정한다.
 
 ## 7. 머지 뒤 정리
 
 묻지 않고 바로 실행한다.
 
 1. 로컬 `main` checkout(worktree가 아닌 원본 clone)에서 `git pull --ff-only`를 실행한다.
-2. 이번 작업에서 만든 worktree와 로컬 브랜치(PR 브랜치, teammate 브랜치, harness가 만든 `worktree-agent-*`)를 지운다.
-   - 지우기 전에 worktree에 커밋하지 않은 변경이 없는지 확인한다.
-   - squash merge한 브랜치는 `git branch -d`가 실패하므로 아래처럼 확인한 뒤 `-D`로 지운다. `git diff <branch> main`은 머지 뒤 `main`에 다른 커밋이 들어오면 비어 있지 않으므로 확인에 쓰지 않는다.
-     - PR 브랜치: `gh pr view <branch> --json state,headRefOid`에서 `state`가 `MERGED`이고 `headRefOid`가 `git rev-parse <branch>`와 같다. 다르면 push하지 않은 커밋이 있으므로 지우지 않고 사용자에게 알린다.
-     - PR이 없는 브랜치(teammate 브랜치, `worktree-agent-*`): `git merge-base --is-ancestor <branch> <PR의 headRefOid>`가 성공한다. 실패하면 PR에 포함되지 않은 커밋이 있으므로 지우지 않고 사용자에게 알린다.
+2. 이번 작업에서 만든 worktree와 로컬 브랜치(PR 브랜치, teammate 브랜치, harness가 만든 `worktree-agent-*`)를 지운다. worktree는 커밋하지 않은 변경이 없는지 확인한 뒤 지운다. 브랜치는 아래 검증을 통과하면 `git branch -D`로 지운다. 검증에 `git diff <branch> main`은 쓰지 않는다.
+   - PR 브랜치: `gh pr view <branch> --json state,headRefOid`에서 `state`가 `MERGED`이고 `headRefOid`가 `git rev-parse <branch>`와 같다.
+   - PR이 없는 브랜치(teammate 브랜치, `worktree-agent-*`): `git merge-base --is-ancestor <branch> <PR의 headRefOid>`가 성공한다.
+
+   검증에 실패한 브랜치는 지우지 않고 사용자에게 알린다.
 3. 이번 작업과 관계없는 worktree·브랜치(이전 세션의 것)는 그대로 두고 사용자에게 목록을 알린다.
 
 **완료 기준**: 로컬 `main`이 `origin/main`과 같고, 이번 작업의 worktree와 브랜치가 남아 있지 않다.
