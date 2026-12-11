@@ -1,10 +1,10 @@
 ---
 name: issue-pane
-description: Jira 이슈마다 지금 pane 옆에 Claude 작업자 pane을 띄워 진행시키고 완료 보고를 받는다. 예: /issue-pane 1043 1044
+description: Jira 이슈마다 지금 pane 옆에 Claude 작업자 pane을 띄워 진행시키고 완료 보고를 받는다. 예: /issue-pane 101 102
 disable-model-invocation: true
 ---
 
-입력은 Jira 이슈 하나 이상이다(`ABC-1043` 또는 `1043`). 숫자만 있으면 현재 리포의 `AGENTS.md`·`CLAUDE.md`(또는 그 문서가 가리키는 이슈 트래커 문서)에 적힌 Jira 프로젝트 키를 앞에 붙인다. 키를 찾지 못하면 사용자에게 묻는다.
+입력은 Jira 이슈 하나 이상이다(`ABC-101` 또는 `101`). 숫자만 있으면 현재 리포의 `AGENTS.md`·`CLAUDE.md`(또는 그 문서가 가리키는 이슈 트래커 문서)에 적힌 Jira 프로젝트 키를 앞에 붙인다. 키를 찾지 못하면 사용자에게 묻는다.
 
 ## 띄우기
 

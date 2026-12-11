@@ -20,6 +20,10 @@ link() {
   echo "연결: $dst -> $src"
 }
 
+# 커밋 작성자를 개인 계정으로 고정한다(전역 git 설정과 관계없이).
+git -C "$repo" config user.name sukwony
+git -C "$repo" config user.email sukwony@gmail.com
+
 mkdir -p "$claude/skills"
 
 link "$repo/CLAUDE.md" "$claude/CLAUDE.md"
