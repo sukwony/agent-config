@@ -67,9 +67,9 @@ PR마다 백그라운드 모니터를 하나 둔다. 사용자 알림을 기다�
 **모니터**: 7단계에서 worktree가 지워져도 동작하도록 원본 clone이나 worktree 밖의 디렉터리에서 실행하고, `gh` 명령마다 `-R <owner>/<repo>`를 붙인다.
 
 1. `gh run list -R <owner>/<repo> -c <SHA> -e push --json databaseId -q '.[].databaseId'`로 run ID를 찾는다. 10분 안에 하나도 생기지 않으면 지켜볼 CI가 없는 것으로 보고 끝낸다.
-2. run마다 `gh run watch <run-id> -R <owner>/<repo> --exit-status --compact -i 30 >/dev/null`로 끝날 때까지 기다린다. 종료 코드가 0이 아니면 실패다.
+2. run마다 `gh run watch <run-id> -R <owner>/<repo> --exit-status --compact -i 30 >/dev/null`로 끝날 때까지 기다린다. 종료 코드는 API 오류에서도 0이 아니므로, 0이 아니면 `gh run view <run-id> -R <owner>/<repo> --json status,conclusion`으로 확인한다. 끝난 run의 `conclusion`이 `success`·`skipped`·`neutral`이 아니면 CI 실패다. 결론을 얻지 못하거나 run이 아직 끝나지 않았으면 CI 실패가 아니라 모니터 오류로 보고한다.
 3. 목록을 다시 조회해 아직 지켜보지 않은 run이 있으면 2를 반복한다.
-4. 실패한 run이 있을 때만 보고한다. 리포의 `main` CI 실패 처리 절차(0단계에서 찾은 것, 0단계를 하지 않은 세션이면 리포의 `AGENTS.md`·`CLAUDE.md`에서 찾는다)가 있으면 따르고, 없으면 원인을 보고한다. revert 여부는 사용자가 결정한다.
+4. 실패한 run이나 2의 모니터 오류가 있을 때만 보고한다. 리포의 `main` CI 실패 처리 절차(0단계에서 찾은 것, 0단계를 하지 않은 세션이면 리포의 `AGENTS.md`·`CLAUDE.md`에서 찾는다)가 있으면 따르고, 없으면 원인을 보고한다. revert 여부는 사용자가 결정한다.
 
 ## 7. 머지 뒤 정리
 
