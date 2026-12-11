@@ -51,11 +51,13 @@ PR마다 백그라운드 모니터를 두고, 사용자 알림을 기다리지 �
 - 작업을 맡긴 세션의 지시문에 그 세션이 `main` CI를 지켜본다고 적혀 있으면: 모니터를 띄우지 않고, 7단계를 마친 뒤 보고한다. 이 세션은 보고 직후 닫힐 수 있다.
 - 그 밖의 경우: 직접 백그라운드 모니터를 띄우고, 7단계를 마친 뒤 최종 보고를 한다.
 
-**모니터**: 원본 clone이나 worktree 밖의 디렉터리에서 실행하고, `gh` 명령마다 `-R <owner>/<repo>`를 붙인다.
+**모니터**: 원본 clone이나 worktree 밖의 디렉터리에서 `~/.claude/skills/edit-review-loop/watch-main-ci.sh <owner>/<repo> <SHA>`를 백그라운드로 실행한다. 스크립트는 그 SHA의 push run이 모두 끝날 때까지 지켜보고 끝에 결과 줄을 출력한다. CI 실패와 모니터 오류가 함께 있으면 두 줄을 모두 출력한다.
 
-1. `gh run list -R <owner>/<repo> -c <SHA> -e push --json databaseId -q '.[].databaseId'`로 run ID를 찾는다. 10분 안에 하나도 생기지 않으면 지켜볼 CI가 없는 것으로 보고 끝낸다.
-2. 아직 지켜보지 않은 run마다 `gh run watch <run-id> -R <owner>/<repo> --exit-status --compact -i 30 >/dev/null`로 끝날 때까지 기다린다. 종료 코드가 0이 아니면 `gh run view <run-id> -R <owner>/<repo> --json status,conclusion`으로 확인한다. 끝난 run의 `conclusion`이 `success`·`skipped`·`neutral`이 아니면 CI 실패이고, 결론을 얻지 못하거나 run이 아직 끝나지 않았으면 모니터 오류다. 목록을 다시 조회해 새 run이 있으면 그 run도 지켜보고, 없으면 끝낸다.
-3. CI 실패나 모니터 오류가 있을 때만 보고한다. CI 실패면 리포의 `main` CI 실패 처리 절차(0단계에서 찾은 것. 0단계를 하지 않은 세션이면 리포의 `AGENTS.md`·`CLAUDE.md`에서 찾는다)를 따르고, 절차가 없거나 모니터 오류면 원인을 보고한다. revert 여부는 사용자가 결정한다.
+| 결과 줄 | 처리 |
+|---|---|
+| `OK`, `NO_RUNS`(10분 안에 run 없음) | 보고하지 않는다 |
+| `CI_FAILED <run-id>...` | 리포의 `main` CI 실패 처리 절차(0단계에서 찾은 것. 0단계를 하지 않은 세션이면 리포의 `AGENTS.md`·`CLAUDE.md`에서 찾는다)를 따르고, 절차가 없으면 원인을 보고한다. revert 여부는 사용자가 결정한다 |
+| `MONITOR_ERROR ...` | CI 실패가 아니라 모니터 오류로 보고한다 |
 
 ## 7. 머지 뒤 정리
 
