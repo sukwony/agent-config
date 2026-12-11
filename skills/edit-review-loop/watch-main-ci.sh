@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 머지 커밋의 main push CI가 모두 끝날 때까지 지켜보고 결과를 마지막 줄에 출력한다.
+# 머지 커밋의 main push CI가 모두 끝날 때까지 지켜보고 끝에 결과 줄을 출력한다.
 # 사용법: watch-main-ci.sh <owner/repo> <40자 SHA>
 # 결과 줄과 종료 코드:
 #   OK | NO_RUNS                          0
