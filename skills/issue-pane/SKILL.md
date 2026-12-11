@@ -1,33 +1,53 @@
 ---
 name: issue-pane
-description: "Jira 이슈마다 지금 pane 옆에 Claude 작업자 pane을 띄워 진행시키고 완료 보고를 받는다. 예: /issue-pane 101 102"
+description: "이슈마다 지금 pane 옆에 Claude 작업자 pane을 띄워 진행시키고 완료 보고를 받는다. 예: /issue-pane 101 102"
 disable-model-invocation: true
 ---
 
-입력은 Jira 이슈 하나 이상이다(`ABC-101` 또는 `101`). 숫자만 있으면 현재 리포의 `AGENTS.md`·`CLAUDE.md`(또는 그 문서가 가리키는 이슈 트래커 문서)에 적힌 Jira 프로젝트 키를 앞에 붙인다. 키를 찾지 못하면 사용자에게 묻는다.
+입력은 이슈 식별자 하나 이상이다. 한 번 호출할 때 입력한 이슈는 모두 현재 리포의 이슈 트래커 하나에 속한다.
+
+## 이슈 트래커 문서
+
+현재 리포의 `AGENTS.md`·`CLAUDE.md`에서 이슈 트래커 문서(예: `docs/agents/issue-tracker.md`)를 찾아 읽는다. 문서를 찾지 못하면 작업자 pane을 띄우기 전에 사용자에게 어떤 트래커를 어떻게 쓰는지 묻고, 그 답을 작업자 지시문의 문서 경로 자리에 적는다.
+
+이 스킬은 아래 동작을 이름으로만 쓰고, 각 동작의 명령은 트래커 문서에서 해당하는 절을 찾아 따른다. 해당하는 절이 없는 동작은 그 단계를 건너뛰고 사용자에게 알린다.
+
+| 동작 | 내용 | 실행 주체 |
+|---|---|---|
+| 이슈 읽기 | 제목·설명·댓글을 읽는다 | 작업자 |
+| 시작 표시 | 이슈를 진행 중으로 표시한다(Jira 상태 전환, GitHub 담당자 지정 등) | 이 세션 |
+| PR에 이슈 연결 | PR 본문에 이슈를 적는다(GitHub `Closes #<n>` 등) | 작업자 |
+| 댓글 | 이슈에 댓글을 남긴다 | 이 세션 |
+| 완료 표시 | 이슈를 완료로 표시한다(Jira 상태 전환, GitHub 이슈 닫기 등). 이미 완료 상태면 그대로 둔다 | 이 세션 |
+
+## 이슈 식별자
+
+트래커 문서가 쓰는 형식을 따른다. Jira는 키(`ABC-101`), GitHub는 번호(`#101`)다. 숫자만 입력하면 트래커 문서를 기준으로 해석한다. Jira면 문서에 적힌 프로젝트 키를 앞에 붙인다. 해석할 수 없으면 사용자에게 묻는다.
+
+아래에서 `<ID>`는 이슈 식별자이고, `<FILE-ID>`는 파일 이름에 쓰려고 `<ID>`에서 `#`를 뺀 값이다(`#101` → `101`).
 
 ## 띄우기
 
 1. ListAgents 결과 첫 줄의 "This session is <이름>"에서 이 세션 이름을 확인한다.
 2. 작업 디렉터리를 `git rev-parse --show-toplevel`로 정한다. worktree 안이면 원본 clone의 최상위(`git worktree list`의 첫 줄)를 쓴다.
-3. 이슈마다 아래 지시문을 scratchpad에 `prompt-<KEY>.md`로 쓴다. Jira 설명만으로는 작업자가 모르는 사실이 이 대화에 있을 때만 `메모:` 줄을 덧붙인다. 다른 진행 중 작업과 파일이 겹치는 경우가 그 예다.
+3. 이슈마다 아래 지시문을 scratchpad에 `prompt-<FILE-ID>.md`로 쓴다. 이슈 내용만으로는 작업자가 모르는 사실이 이 대화에 있을 때만 `메모:` 줄을 덧붙인다. 다른 진행 중 작업과 파일이 겹치는 경우가 그 예다.
 
    ```
-   Jira <KEY>를 진행한다. 판단이 필요하면 /mattpocock-skills:grilling 형식으로 이 pane에서 사용자에게 묻고, 코드나 테스트를 바꿀 때는 필요하면 /mattpocock-skills:tdd를 쓴다. edit-review-loop 스킬 절차대로 머지까지 마친 뒤 SendMessage로 `<이 세션 이름>`에 첫 줄 "[<KEY>] 완료"로 보고한다. 머지할 수 없거나 막히면 "[<KEY>] 막힘"으로 보고한다.
+   이슈 <ID>를 진행한다. 이슈 읽기와 PR에 이슈 연결은 이 리포의 이슈 트래커 문서(<문서 경로>)를 따른다. 판단이 필요하면 /mattpocock-skills:grilling 형식으로 이 pane에서 사용자에게 묻고, 코드나 테스트를 바꿀 때는 필요하면 /mattpocock-skills:tdd를 쓴다. edit-review-loop 스킬 절차대로 머지까지 마친 뒤 SendMessage로 `<이 세션 이름>`에 첫 줄 "[<ID>] 완료"로 보고하고 PR 링크를 적는다. 머지할 수 없거나 막히면 "[<ID>] 막힘"으로 보고한다.
    ```
 
 4. 이 pane과 같은 탭에 띄운다. 첫 이슈는 `-b "$REX_BLOCK" --split right`, 다음 이슈부터는 바로 앞 작업자 block에서 `--split below`로 띄운다.
 
    ```sh
-   rex split -b <기준 block> --split <방향> --label <KEY> --focus=false --json \
+   rex split -b <기준 block> --split <방향> --label '<ID>' --focus=false --json \
      -c <작업 디렉터리> -- sh -c 'exec claude "$(cat <prompt 파일>)"'
    ```
 
    다음 이슈의 기준 block은 출력의 `block_ids[0]`이다.
 
-5. 띄운 이슈마다 Jira 상태를 진행 중으로 바꾼다. 전환 ID는 프로젝트 workflow마다 다르므로 이슈의 가능한 전환 목록을 조회해 이름으로 고른다("In Progress", "진행 중" 등). 맞는 전환이 없으면 사용자에게 알린다.
+5. 띄운 이슈마다 시작 표시를 한다.
 
 ## 보고를 받으면
 
-- "완료": 보고에 적힌 PR이 머지되었는지 `gh pr view`로 확인한다. 보고를 요약해 Jira에 댓글로 남기고, 전환 목록에서 완료 전환("Done", "완료" 등)을 골라 바꾼다. 그 작업자 pane을 `rex block close`로 닫고, 사용자에게 요약을 전한다.
+- "완료": 보고에 적힌 PR이 머지되었는지 `gh pr view`로 확인한다. 보고 요약을 이슈에 댓글로 남기고 완료 표시를 한다. 그 작업자 pane을 `rex block close`로 닫고, 사용자에게 요약을 전한다.
 - "막힘": 사용자에게 그대로 전한다. 작업자의 권한 검사가 거부한 동작은 이 세션에서 대신 실행하지 않는다.
