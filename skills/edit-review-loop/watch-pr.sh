@@ -7,7 +7,7 @@
 #   CI_FAILED <check>, <check>...    실패 상태가 아니던 check가 실패했을 때(재실행 뒤 다시 실패 포함)
 #   CI_PASSED                        check가 모두 끝나고 실패가 없는 상태가 될 때(재실행 뒤 포함)
 #   NO_CHECKS <head SHA>             head마다, check가 0개인 채로 10분이 지났을 때
-#   NEW_REVIEW <state> <login> [inline=N]  본인이 아닌 새 리뷰. 줄 코멘트가 딸려 있으면 그 수
+#   NEW_REVIEW <state> <login> [inline=N]  본인이 아닌 새 리뷰. 줄 코멘트가 딸려 있으면 그 수(조회 실패면 inline=?)
 #   NEW_COMMENT <login>              본인이 아닌 새 PR 코멘트
 #   MONITOR_ERROR <이유>             gh 호출이나 처리가 3번 연속 실패했을 때(성공하면 다시 보고 가능)
 #   MERGED | CLOSED                  출력하고 종료(코드 0)
@@ -29,16 +29,14 @@ else
   st='{"merge":null,"head":null,"head_since":0,"failed":[],"passed":false,"no_checks":false,"reviews":[],"comments":[]}'
 fi
 
-# 리뷰 node ID별 줄 코멘트 수를 {"<node_id>": N}로 출력한다.
+# 리뷰 node ID별 줄 코멘트 수를 {"<node_id>": N}로 출력한다. 큰 PR에서도 인자 길이에 걸리지 않게 ID만 받는다.
 inline_counts() {
-  local rv cm
-  rv=$(gh api --paginate "repos/$repo/pulls/$pr/reviews" 2>/dev/null) || return 1
-  cm=$(gh api --paginate "repos/$repo/pulls/$pr/comments" 2>/dev/null) || return 1
-  jq -n --argjson rv "$(jq -s 'add // []' <<<"$rv")" --argjson cm "$(jq -s 'add // []' <<<"$cm")" '
-    ($cm | group_by(.pull_request_review_id)
-         | map({key: (.[0].pull_request_review_id | tostring), value: length}) | from_entries) as $c
-    | $rv | map({key: .node_id, value: ($c[.id | tostring] // 0)}) | from_entries
-  ' 2>/dev/null
+  local ids pairs
+  ids=$(gh api --paginate "repos/$repo/pulls/$pr/comments" --jq '.[].pull_request_review_id' 2>/dev/null) || return 1
+  pairs=$(gh api --paginate "repos/$repo/pulls/$pr/reviews" --jq '.[] | "\(.id) \(.node_id)"' 2>/dev/null) || return 1
+  awk 'NR == FNR { if ($1 != "") n[$1]++; next }
+       NF == 2 { printf "%s\"%s\":%d", (c++ ? "," : "{"), $2, n[$1] + 0 }
+       END { print (c ? "}" : "{}") }' <(printf '%s\n' "$ids") <(printf '%s\n' "$pairs")
 }
 
 me=""
@@ -58,8 +56,7 @@ while :; do
       'any(.reviews[]; .author.login != $me and (.id | IN($st.reviews[]) | not))' <<<"$data" >/dev/null 2>&1; then
     inline='{}'
   elif ! inline=$(inline_counts) || [ -z "$inline" ]; then
-    inline=""
-    why="gh api reviews/comments failed"
+    inline=null  # 줄 코멘트 수를 몰라도 다른 이벤트는 내보낸다(inline=?)
   fi
   if [ -n "$inline" ]; then
     out=$(jq -r --argjson st "$st" --arg me "$me" --argjson inline "$inline" --argjson now "$(date +%s)" \
@@ -90,7 +87,8 @@ while :; do
            + (if $all_passed and ($s.passed | not) then ["CI_PASSED"] else [] end)
            + (if $no_checks and ($s.no_checks | not) then ["NO_CHECKS \($pr.headRefOid)"] else [] end)
            + [$new_reviews[] | "NEW_REVIEW \(.state) \(.author.login)"
-                + (($inline[.id] // 0) as $n | if $n > 0 then " inline=\($n)" else "" end)]
+                + (if $inline == null then " inline=?"
+                   else ($inline[.id] // 0) as $n | if $n > 0 then " inline=\($n)" else "" end end)]
            + [$new_comments[] | "NEW_COMMENT \(.author.login)"]
          end) as $lines
       | ($s
