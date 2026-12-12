@@ -4,8 +4,8 @@
 # 상태 파일이 있으면 이미 출력한 이벤트는 다시 출력하지 않는다. 다시 띄울 때 같은 파일을 쓴다.
 # 출력 줄:
 #   MERGE_STATE <mergeStateStatus>   값이 바뀔 때(UNKNOWN 제외). head가 바뀌면 다시 출력
-#   CI_FAILED <check>...             head마다, 새로 실패한 check가 생길 때
-#   CI_PASSED                        head마다, check가 모두 끝나고 실패가 없을 때
+#   CI_FAILED <check>, <check>...    실패 상태가 아니던 check가 실패했을 때(재실행 뒤 다시 실패 포함)
+#   CI_PASSED                        check가 모두 끝나고 실패가 없는 상태가 될 때(재실행 뒤 포함)
 #   NO_CHECKS <head SHA>             head마다, check가 0개인 채로 10분이 지났을 때
 #   NEW_REVIEW <state> <login>       본인이 아닌 새 리뷰
 #   NEW_COMMENT <login>              본인이 아닌 새 PR 코멘트
@@ -35,6 +35,7 @@ reported=0
 ok=""
 
 while :; do
+  why="gh api user failed"
   if [ -z "$me" ]; then me=$(gh api user -q .login 2>/dev/null) || me=""; fi
   if [ -n "$me" ] && data=$(gh pr view "$pr" -R "$repo" \
       --json state,headRefOid,mergeStateStatus,statusCheckRollup,reviews,comments 2>/dev/null); then
@@ -52,7 +53,8 @@ while :; do
             failed: ((.conclusion // "") as $c | (.state // "") as $t
                      | ($c | IN("FAILURE","TIMED_OUT","CANCELLED","ACTION_REQUIRED","STARTUP_FAILURE"))
                        or ($t | IN("FAILURE","ERROR")))}] as $checks
-      | ([$checks[] | select(.failed) | .name] - $s.failed) as $new_failed
+      | ([$checks[] | select(.failed) | .name] | unique) as $failing
+      | ($failing - $s.failed) as $new_failed
       | ($checks | length > 0 and all(.done) and (any(.failed) | not)) as $all_passed
       | ($checks | length == 0 and ($now - $s.head_since) >= $after) as $no_checks
       | [$pr.reviews[] | select(.author.login != $me and (.id | IN($s.reviews[]) | not))] as $new_reviews
@@ -61,7 +63,7 @@ while :; do
          else
            (if $pr.mergeStateStatus != "UNKNOWN" and $pr.mergeStateStatus != $s.merge
             then ["MERGE_STATE \($pr.mergeStateStatus)"] else [] end)
-           + (if ($new_failed | length) > 0 then ["CI_FAILED \($new_failed | join(" "))"] else [] end)
+           + (if ($new_failed | length) > 0 then ["CI_FAILED \($new_failed | join(", "))"] else [] end)
            + (if $all_passed and ($s.passed | not) then ["CI_PASSED"] else [] end)
            + (if $no_checks and ($s.no_checks | not) then ["NO_CHECKS \($pr.headRefOid)"] else [] end)
            + [$new_reviews[] | "NEW_REVIEW \(.state) \(.author.login)"]
@@ -69,13 +71,13 @@ while :; do
          end) as $lines
       | ($s
          | (if $pr.mergeStateStatus != "UNKNOWN" then .merge = $pr.mergeStateStatus else . end)
-         | .failed += $new_failed
-         | .passed = (.passed or $all_passed)
+         | .failed = $failing
+         | .passed = $all_passed
          | .no_checks = (.no_checks or $no_checks)
          | .reviews += [$new_reviews[].id]
          | .comments += [$new_comments[].id]) as $next
       | ($next | tojson), $lines[]
-    ' <<<"$data") || out=""
+    ' <<<"$data" 2>/dev/null) || out=""
     if [ -n "$out" ]; then
       fails=0
       reported=0
@@ -88,7 +90,7 @@ while :; do
     else
       why="jq failed"
     fi
-  else
+  elif [ -n "$me" ]; then
     why="gh pr view failed"
   fi
   if [ -z "$ok" ]; then
