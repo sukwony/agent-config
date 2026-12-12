@@ -39,22 +39,11 @@ PR 본문은 `/mattpocock-skills:pr` 형식으로 쓴다.
 
 ## 4. PR 모니터
 
-PR마다 모니터를 두고, 사용자 알림을 기다리지 않는다. 모니터를 직접 짜지 않는다. `Monitor` 도구로 `~/.claude/skills/edit-review-loop/watch-pr.sh <owner>/<repo> <PR> <상태 파일>`을 실행하고 `timeout_ms`는 최대로 둔다. 상태 파일은 scratchpad에 PR마다 하나 둔다. 스크립트는 30초마다 폴링해 바뀐 것만 한 줄씩 출력하고, 첫 실행에서는 현재 상태를 출력한다. `MERGED`·`CLOSED` 없이 끝나면(시간 제한 포함) 같은 상태 파일로 다시 띄운다.
+PR마다 모니터를 두고, 사용자 알림을 기다리지 않는다. 모니터를 직접 짜지 않는다. `Monitor` 도구로 `~/.claude/skills/edit-review-loop/watch-pr.sh <owner>/<repo> <PR> <상태 파일>`을 실행하고 `timeout_ms`는 최대로 둔다. 상태 파일은 scratchpad에 PR마다 하나 둔다. `MERGED`·`CLOSED` 없이 끝나면(시간 제한 포함) 같은 상태 파일로 다시 띄운다. 출력 줄의 뜻은 스크립트 첫 주석에 있다.
 
-| 출력 줄 | 처리 |
-|---|---|
-| `MERGE_STATE DIRTY` | `origin/main`으로 rebase하고 검사를 다시 실행한 뒤 `--force-with-lease`로 push. conflict가 있으면 CI가 돌지 않으므로 CI 결과를 기다리지 않는다 |
-| `MERGE_STATE BEHIND` | 리포 조건이 요구할 때만 위와 같이 rebase |
-| 그 밖의 `MERGE_STATE` | 처리하지 않는다 |
-| `CI_FAILED <check>, ...` | 원인을 고쳐 push |
-| `CI_PASSED`, `NEW_REVIEW APPROVED` | 머지 조건(5단계)을 확인한다 |
-| `NO_CHECKS <SHA>` | 그 커밋에 10분 동안 CI가 없다. 워크플로 조건과 conflict를 확인하고, 원인을 모르면 사용자에게 보고 |
-| 그 밖의 `NEW_REVIEW`, `NEW_COMMENT` | 내용(`gh pr view <PR> --json reviews,comments`와 줄 코멘트 `gh api repos/<owner>/<repo>/pulls/<PR>/comments`)과 선택지를 사용자에게 보고. 설계 판단이 필요한 항목은 사용자가 결정한 뒤 반영 |
-| `MONITOR_ERROR ...` | CI 실패가 아니라 모니터 오류로 보고. gh·jq 실패면 스크립트는 계속 돈다. 인자 오류면 명령을 고쳐 다시 띄운다 |
-| `MERGED` | 6단계로 |
-| `CLOSED` | 사용자에게 보고하고 멈춘다 |
-
-머지 조건을 충족하면 0단계의 rebase 기준을 확인해 해당하면 위와 같이 rebase한다. 해당하지 않으면 PR에 `proposed` 상태 ADR이 있을 때 `accepted`로 바꾸고, CI 통과 뒤 머지한다.
+- `MERGE_STATE DIRTY`: `origin/main`으로 rebase하고 검사를 다시 실행한 뒤 `--force-with-lease`로 push한다. conflict가 있으면 CI가 돌지 않으므로 CI를 기다리지 않는다. `BEHIND`는 리포 조건이 요구할 때만 rebase한다.
+- `NEW_REVIEW`(`APPROVED` 제외)·`NEW_COMMENT`: 내용과 선택지를 사용자에게 보고한다. 설계 판단이 필요한 항목은 사용자가 결정한 뒤 반영한다.
+- `CI_PASSED`·`NEW_REVIEW APPROVED`: 머지 조건(5단계)을 확인한다. 충족하면 0단계의 rebase 기준을 확인해, 해당하면 위와 같이 rebase한다. 해당하지 않으면 PR에 있는 `proposed` 상태 ADR을 `accepted`로 바꾸고, CI 통과 뒤 머지한다.
 
 ## 5. 머지 조건
 
