@@ -42,8 +42,8 @@ PR 본문은 `/mattpocock-skills:pr` 형식으로 쓴다.
 PR마다 모니터를 두고, 사용자 알림을 기다리지 않는다. 모니터를 직접 짜지 않는다. `Monitor` 도구로 `~/.claude/skills/edit-review-loop/watch-pr.sh <owner>/<repo> <PR> <상태 파일>`을 실행하고 `timeout_ms`는 최대로 둔다. 상태 파일은 scratchpad에 PR마다 하나 둔다. `MERGED`·`CLOSED` 없이 끝나면(시간 제한 포함) 같은 상태 파일로 다시 띄운다. 출력 줄의 뜻은 스크립트 첫 주석에 있다.
 
 - `MERGE_STATE DIRTY`: `origin/main`으로 rebase하고 검사를 다시 실행한 뒤 `--force-with-lease`로 push한다. conflict가 있으면 CI가 돌지 않으므로 CI를 기다리지 않는다. `BEHIND`는 리포 조건이 요구할 때만 rebase한다.
-- 새 리뷰·코멘트: 내용과 선택지를 사용자에게 보고한다. 설계 판단이 필요한 항목은 사용자가 결정한 뒤 반영한다.
-- `CI_PASSED`·`NEW_REVIEW APPROVED`: 머지 조건(5단계)을 확인한다. 충족하면 0단계의 rebase 기준을 확인해, 해당하면 위와 같이 rebase한다. 해당하지 않으면 `proposed` 상태 ADR을 `accepted`로 바꾸고, CI 통과 뒤 머지한다.
+- `NEW_REVIEW`(`APPROVED` 제외)·`NEW_COMMENT`: 내용과 선택지를 사용자에게 보고한다. 설계 판단이 필요한 항목은 사용자가 결정한 뒤 반영한다.
+- `CI_PASSED`·`NEW_REVIEW APPROVED`: 머지 조건(5단계)을 확인한다. 충족하면 0단계의 rebase 기준을 확인해, 해당하면 위와 같이 rebase한다. 해당하지 않으면 PR에 있는 `proposed` 상태 ADR을 `accepted`로 바꾸고, CI 통과 뒤 머지한다.
 
 ## 5. 머지 조건
 
