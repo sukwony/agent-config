@@ -7,7 +7,7 @@
 #   CI_FAILED <check>, <check>...    실패 상태가 아니던 check가 실패했을 때(재실행 뒤 다시 실패 포함)
 #   CI_PASSED                        check가 모두 끝나고 실패가 없는 상태가 될 때(재실행 뒤 포함)
 #   NO_CHECKS <head SHA>             head마다, check가 0개인 채로 10분이 지났을 때
-#   NEW_REVIEW <state> <login>       본인이 아닌 새 리뷰
+#   NEW_REVIEW <state> <login> [inline=N]  본인이 아닌 새 리뷰. 줄 코멘트가 딸려 있으면 그 수(조회 실패면 inline=?)
 #   NEW_COMMENT <login>              본인이 아닌 새 PR 코멘트
 #   MONITOR_ERROR <이유>             gh 호출이나 처리가 3번 연속 실패했을 때(성공하면 다시 보고 가능)
 #   MERGED | CLOSED                  출력하고 종료(코드 0)
@@ -29,17 +29,37 @@ else
   st='{"merge":null,"head":null,"head_since":0,"failed":[],"passed":false,"no_checks":false,"reviews":[],"comments":[]}'
 fi
 
+# 리뷰 node ID별 줄 코멘트 수를 {"<node_id>": N}로 출력한다. 큰 PR에서도 인자 길이에 걸리지 않게 ID만 받는다.
+inline_counts() {
+  local ids pairs
+  ids=$(gh api --paginate "repos/$repo/pulls/$pr/comments" --jq '.[].pull_request_review_id' 2>/dev/null) || return 1
+  pairs=$(gh api --paginate "repos/$repo/pulls/$pr/reviews" --jq '.[] | "\(.id) \(.node_id)"' 2>/dev/null) || return 1
+  awk 'NR == FNR { if ($1 != "") n[$1]++; next }
+       NF == 2 { printf "%s\"%s\":%d", (c++ ? "," : "{"), $2, n[$1] + 0 }
+       END { print (c ? "}" : "{}") }' <(printf '%s\n' "$ids") <(printf '%s\n' "$pairs")
+}
+
 me=""
 fails=0
 reported=0
-ok=""
 
 while :; do
-  why="gh api user failed"
+  ok=""
   if [ -z "$me" ]; then me=$(gh api user -q .login 2>/dev/null) || me=""; fi
-  if [ -n "$me" ] && data=$(gh pr view "$pr" -R "$repo" \
+  inline=""
+  if [ -z "$me" ]; then
+    why="gh api user failed"
+  elif ! data=$(gh pr view "$pr" -R "$repo" \
       --json state,headRefOid,mergeStateStatus,statusCheckRollup,reviews,comments 2>/dev/null); then
-    out=$(jq -r --argjson st "$st" --arg me "$me" --argjson now "$(date +%s)" \
+    why="gh pr view failed"
+  elif ! jq -e --argjson st "$st" --arg me "$me" \
+      'any(.reviews[]; .author.login != $me and (.id | IN($st.reviews[]) | not))' <<<"$data" >/dev/null 2>&1; then
+    inline='{}'
+  elif ! inline=$(inline_counts) || [ -z "$inline" ]; then
+    inline=null  # 줄 코멘트 수를 몰라도 다른 이벤트는 내보낸다(inline=?)
+  fi
+  if [ -n "$inline" ]; then
+    out=$(jq -r --argjson st "$st" --arg me "$me" --argjson inline "$inline" --argjson now "$(date +%s)" \
         --argjson after "$no_checks_after" '
       . as $pr
       | ($st | if .head != $pr.headRefOid
@@ -66,7 +86,9 @@ while :; do
            + (if ($new_failed | length) > 0 then ["CI_FAILED \($new_failed | join(", "))"] else [] end)
            + (if $all_passed and ($s.passed | not) then ["CI_PASSED"] else [] end)
            + (if $no_checks and ($s.no_checks | not) then ["NO_CHECKS \($pr.headRefOid)"] else [] end)
-           + [$new_reviews[] | "NEW_REVIEW \(.state) \(.author.login)"]
+           + [$new_reviews[] | "NEW_REVIEW \(.state) \(.author.login)"
+                + (if $inline == null then " inline=?"
+                   else ($inline[.id] // 0) as $n | if $n > 0 then " inline=\($n)" else "" end end)]
            + [$new_comments[] | "NEW_COMMENT \(.author.login)"]
          end) as $lines
       | ($s
@@ -90,8 +112,6 @@ while :; do
     else
       why="jq failed"
     fi
-  elif [ -n "$me" ]; then
-    why="gh pr view failed"
   fi
   if [ -z "$ok" ]; then
     fails=$((fails + 1))
@@ -100,6 +120,5 @@ while :; do
       reported=1
     fi
   fi
-  ok=""
   sleep "$interval"
 done
