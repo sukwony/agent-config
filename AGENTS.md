@@ -2,12 +2,14 @@
 
 이 리포를 고칠 때 적용한다. 리포 구성과 설치 방법은 `README.md`에 있다.
 
-## 변경 절차
+## 리포 조건
 
-1. `~/agent-config`는 `~/.claude`가 symlink로 가리키는 원본이라, 이 checkout에서 브랜치를 바꾸면 모든 세션의 설정이 함께 바뀐다. 작업은 worktree(예: `git worktree add ../agent-config-<주제> -b <브랜치>`)에서 한다.
-2. 고친 뒤 PR을 올린다. CI `check-skills`가 모든 `skills/*/SKILL.md`의 frontmatter(YAML 문법, `name`과 디렉터리 이름 일치, `description`)를 검사한다. 로컬에서는 `uv run --no-project --with pyyaml python scripts/check_skills.py`로 실행한다.
-3. 머지는 `gh pr merge --squash --delete-branch --author-email sukwony@gmail.com`으로 한다. GitHub 계정의 기본 이메일이 이 주소가 아니므로 작성자 이메일을 지정한다.
-4. 머지 뒤 정리(`edit-review-loop` 7단계)를 마친 다음, 파일을 추가·이동했으면 `~/agent-config`에서 `./install.sh`를 다시 실행한다.
+이 리포는 `edit-review-loop` 절차로 고친다. 아래는 그 절차에 더할 리포 조건이다.
+
+- 작업 위치: `~/agent-config`는 `~/.claude`가 symlink로 가리키는 원본이라, 이 checkout에서 브랜치를 바꾸면 모든 세션의 설정이 함께 바뀐다. worktree(예: `git worktree add ../agent-config-<주제> -b <브랜치>`)에서 작업한다.
+- PR 전: `uv run --no-project --with pyyaml python scripts/check_skills.py`로 스킬 frontmatter를 검사한다.
+- 머지: `gh pr merge --squash --delete-branch --author-email sukwony@gmail.com`. GitHub 계정의 기본 이메일이 이 주소가 아니므로 작성자 이메일을 지정한다.
+- 머지 뒤: 파일을 추가·이동했으면 `~/agent-config`에서 `./install.sh`를 다시 실행한다.
 
 ## 작성 기준
 

@@ -43,4 +43,4 @@ git clone https://github.com/sukwony/agent-config ~/agent-config
 
 ## 고치기
 
-변경 절차와 작성 기준은 `AGENTS.md`에 있다. `CLAUDE.md`는 `AGENTS.md`를 가리키는 symlink다.
+리포 조건과 작성 기준은 `AGENTS.md`에 있다. `CLAUDE.md`는 `AGENTS.md`를 가리키는 symlink다.
