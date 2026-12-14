@@ -12,7 +12,10 @@ if [ $# -ne 2 ]; then
   exit 2
 fi
 repo=$1
-sha=$(gh pr view "$2" -R "$repo" --json mergeCommit -q '.mergeCommit.oid // ""' 2>/dev/null)
+if ! sha=$(gh pr view "$2" -R "$repo" --json mergeCommit -q '.mergeCommit.oid // ""' 2>/dev/null); then
+  echo "MONITOR_ERROR gh pr view failed"
+  exit 2
+fi
 if [ ${#sha} -ne 40 ]; then
   echo "MONITOR_ERROR no merge commit for PR $2"
   exit 2

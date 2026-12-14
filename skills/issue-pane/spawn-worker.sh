@@ -3,7 +3,7 @@
 # 있으면 마지막 것 아래에, 없으면 이 pane 오른쪽에 띄운다. 작업 디렉터리는 원본 clone의 최상위다.
 # 사용법: spawn-worker.sh <FILE-ID> <prompt 파일>   (리포 안에서 실행)
 # 출력: 성공하면 새 block ID 한 줄(종료 코드 0), 실패하면 ERROR <이유>(종료 코드 1)
-set -euo pipefail
+set -u
 
 if [ $# -ne 2 ]; then
   echo "ERROR usage: spawn-worker.sh <FILE-ID> <prompt-file>"
@@ -18,9 +18,10 @@ prompt=$2
 workdir=$(git worktree list --porcelain | sed -n '1s/^worktree //p')
 [ -n "$workdir" ] || { echo "ERROR not in a git repository"; exit 1; }
 
-window=$(rex whoami --json | jq -r .window_id)
-last=$(rex block ls -w "$window" --json \
-  | jq -r '[.blocks[] | select(.label // "" | startswith("issue-"))] | last | .block_id // empty')
+window=$(rex whoami --json | jq -r '.window_id // empty')
+[ -n "$window" ] || { echo "ERROR rex whoami failed"; exit 1; }
+blocks=$(rex block ls -w "$window" --json) || { echo "ERROR rex block ls failed"; exit 1; }
+last=$(jq -r '[.blocks[] | select(.label // "" | startswith("issue-"))] | last | .block_id // empty' <<<"$blocks")
 if [ -n "$last" ]; then
   anchor=$last direction=below
 else
@@ -28,6 +29,8 @@ else
 fi
 
 prompt=$(cd "$(dirname "$prompt")" && pwd)/$(basename "$prompt")
-rex split -b "$anchor" --split "$direction" --label "issue-$file_id" --focus=false --json \
-  -c "$workdir" -- sh -c "exec claude \"\$(cat $(printf %q "$prompt"))\"" \
-  | jq -r '.block_ids[0]'
+out=$(rex split -b "$anchor" --split "$direction" --label "issue-$file_id" --focus=false --json \
+  -c "$workdir" -- sh -c "exec claude \"\$(cat $(printf %q "$prompt"))\"") || { echo "ERROR rex split failed"; exit 1; }
+id=$(jq -r '.block_ids[0] // empty' <<<"$out")
+[ -n "$id" ] || { echo "ERROR rex split returned no block ID"; exit 1; }
+echo "$id"
