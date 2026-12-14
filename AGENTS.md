@@ -9,7 +9,7 @@
 - 작업 위치: `~/agent-config`는 `~/.claude`가 symlink로 가리키는 원본이라, 이 checkout에서 브랜치를 바꾸면 모든 세션의 설정이 함께 바뀐다. worktree(예: `git worktree add ../agent-config-<주제> -b <브랜치>`)에서 작업한다.
 - PR 전: `uv run --no-project --with pyyaml python scripts/check_skills.py`로 스킬 frontmatter를 검사한다.
 - 머지: `gh pr merge --squash --delete-branch --author-email sukwony@gmail.com`. GitHub 계정의 기본 이메일이 이 주소가 아니므로 작성자 이메일을 지정한다.
-- 머지 뒤: 파일을 추가·이동했으면 `~/agent-config`에서 `./install.sh`를 다시 실행한다.
+- 머지 뒤 정리를 마친 다음: 파일을 추가·이동했으면 `~/agent-config`에서 `./install.sh`를 다시 실행한다.
 
 ## 작성 기준
 
