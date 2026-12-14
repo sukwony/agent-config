@@ -1,18 +1,25 @@
 #!/usr/bin/env bash
-# 머지 커밋의 main push CI가 모두 끝날 때까지 지켜보고 끝에 결과 줄을 출력한다.
-# 사용법: watch-main-ci.sh <owner/repo> <40자 SHA>
+# 머지된 PR의 머지 커밋에서 돈 main push CI가 모두 끝날 때까지 지켜보고 끝에 결과 줄을 출력한다.
+# 사용법: watch-main-ci.sh <owner/repo> <PR 번호>
 # 결과 줄과 종료 코드:
-#   OK | NO_RUNS(10분 안에 run이 생기지 않음)  0
+#   OK | NO_RUNS                          0  (NO_RUNS: 10분 안에 run이 생기지 않음)
 #   CI_FAILED <run-id>...                 1
 #   MONITOR_ERROR <run-id 또는 이유>...   2  (CI 실패가 함께 있으면 CI_FAILED 줄 다음에 출력)
 set -u
 
-if [ $# -ne 2 ] || [ ${#2} -ne 40 ]; then
-  echo "MONITOR_ERROR usage: watch-main-ci.sh <owner/repo> <40-char-sha>"
+if [ $# -ne 2 ]; then
+  echo "MONITOR_ERROR usage: watch-main-ci.sh <owner/repo> <pr>"
   exit 2
 fi
 repo=$1
-sha=$2
+if ! sha=$(gh pr view "$2" -R "$repo" --json mergeCommit -q '.mergeCommit.oid // ""' 2>/dev/null); then
+  echo "MONITOR_ERROR gh pr view failed"
+  exit 2
+fi
+if [ ${#sha} -ne 40 ]; then
+  echo "MONITOR_ERROR no merge commit for PR $2"
+  exit 2
+fi
 
 list_runs() {
   gh run list -R "$repo" -c "$sha" -e push --json databaseId -q '.[].databaseId'

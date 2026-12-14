@@ -18,7 +18,7 @@
 
 | 도구 | 쓰는 곳 | 구분 |
 |---|---|---|
-| `jq` | `install.sh`, 상태줄(`claude/statusline.sh`), `issue-pane` | 필수 |
+| `jq` | `install.sh`, 상태줄(`claude/statusline.sh`), `edit-review-loop`(PR 모니터), `issue-pane` | 필수 |
 | mattpocock-skills 플러그인 | 공통 지침(`grilling`), `edit-review-loop`(`tdd`, `pr`) | 필수 |
 | `gh` | `edit-review-loop`(PR 모니터, 머지 뒤 CI 확인, 브랜치 정리), `issue-pane`(머지 확인) | 필수 |
 | Rex 터미널과 `rex` CLI | `issue-pane`(작업자 pane 열기·닫기) | 선택: `issue-pane`을 쓸 때만 |

@@ -56,11 +56,11 @@ PR마다 모니터를 두고, 사용자 알림을 기다리지 않는다. 모니
 
 ## 6. 머지 뒤 `main` CI 확인
 
-머지 커밋 SHA(`gh pr view <PR> --json mergeCommit -q .mergeCommit.oid`의 40자 전체)의 `main` push CI를 **모니터**에 맡기고, 결과를 기다리지 않고 바로 7단계로 넘어간다.
+머지 커밋의 `main` push CI를 **모니터**에 맡기고, 결과를 기다리지 않고 바로 7단계로 넘어간다.
 
 작업을 맡긴 세션의 지시문에 그 세션이 `main` CI를 지켜본다고 적혀 있으면 모니터를 띄우지 않고(이 세션은 보고 직후 닫힐 수 있다), 그 밖에는 직접 백그라운드 모니터를 띄운다. 어느 쪽이든 7단계를 마친 뒤 최종 보고를 한다.
 
-**모니터**: 원본 clone이나 worktree 밖의 디렉터리에서 `~/.claude/skills/edit-review-loop/watch-main-ci.sh <owner>/<repo> <SHA>`를 백그라운드로 실행한다. 결과 줄의 뜻은 스크립트 첫 주석에 있다.
+**모니터**: 원본 clone이나 worktree 밖의 디렉터리에서 `~/.claude/skills/edit-review-loop/watch-main-ci.sh <owner>/<repo> <PR>`을 백그라운드로 실행한다. 결과 줄의 뜻은 스크립트 첫 주석에 있다.
 
 | 결과 줄 | 처리 |
 |---|---|
@@ -72,12 +72,6 @@ PR마다 모니터를 두고, 사용자 알림을 기다리지 않는다. 모니
 
 묻지 않고 바로 실행한다.
 
-1. 로컬 `main` checkout(worktree가 아닌 원본 clone)에서 `git pull --ff-only`를 실행한다.
-2. 이번 작업에서 만든 worktree와 로컬 브랜치(PR 브랜치, teammate 브랜치, harness가 만든 `worktree-agent-*`)를 지운다. worktree는 커밋하지 않은 변경이 없는지 확인한 뒤 지운다. 브랜치는 아래 검증을 통과하면 `git branch -D`로 지운다. 검증에 `git diff <branch> main`은 쓰지 않는다.
-   - PR 브랜치: `gh pr view <branch> --json state,headRefOid`에서 `state`가 `MERGED`이고 `headRefOid`가 `git rev-parse <branch>`와 같다.
-   - PR이 없는 브랜치(teammate 브랜치, `worktree-agent-*`): `git merge-base --is-ancestor <branch> <PR의 headRefOid>`가 성공한다.
+원본 clone(지울 worktree 밖)에서 `~/.claude/skills/edit-review-loop/cleanup-merged.sh <owner>/<repo> <PR> [브랜치...]`를 실행한다. 브랜치 인자에는 이번 작업에서 만든 PR 없는 브랜치(teammate 브랜치, harness가 만든 `worktree-agent-*`)와, 로컬 이름이 PR 브랜치와 다른 브랜치를 준다. 스크립트가 기본 브랜치를 pull하고, 검증을 통과한 브랜치와 그 worktree를 지운다. 출력 줄의 뜻은 스크립트 첫 주석에 있다. `KEPT`·`PULL_FAILED`·`NOT_SYNCED`·`ERROR`·`OTHER_WORKTREE`·`OTHER_BRANCH` 줄은 사용자에게 알린다.
 
-   검증에 실패한 브랜치는 지우지 않고 사용자에게 알린다.
-3. 이번 작업과 관계없는 worktree·브랜치(이전 세션의 것)는 그대로 두고 사용자에게 목록을 알린다.
-
-**완료 기준**: 로컬 `main`이 `origin/main`과 같고, 이번 작업의 worktree와 브랜치가 남아 있지 않다.
+**완료 기준**: 출력에 `SYNCED`가 있고, 이번 작업의 브랜치마다 `DELETED`·`ABSENT`이거나 사용자에게 알린 `KEPT`이다.

@@ -45,20 +45,22 @@ reported=0
 
 while :; do
   ok=""
+  fetched=""
   if [ -z "$me" ]; then me=$(gh api user -q .login 2>/dev/null) || me=""; fi
-  inline=""
   if [ -z "$me" ]; then
     why="gh api user failed"
   elif ! data=$(gh pr view "$pr" -R "$repo" \
       --json state,headRefOid,mergeStateStatus,statusCheckRollup,reviews,comments 2>/dev/null); then
     why="gh pr view failed"
-  elif ! jq -e --argjson st "$st" --arg me "$me" \
-      'any(.reviews[]; .author.login != $me and (.id | IN($st.reviews[]) | not))' <<<"$data" >/dev/null 2>&1; then
-    inline='{}'
-  elif ! inline=$(inline_counts) || [ -z "$inline" ]; then
-    inline=null  # 줄 코멘트 수를 몰라도 다른 이벤트는 내보낸다(inline=?)
+  else
+    fetched=1
+    inline='{}'  # 새 리뷰가 없으면 줄 코멘트 수를 조회하지 않는다
+    if jq -e --argjson st "$st" --arg me "$me" \
+        'any(.reviews[]; .author.login != $me and (.id | IN($st.reviews[]) | not))' <<<"$data" >/dev/null 2>&1; then
+      inline=$(inline_counts) && [ -n "$inline" ] || inline=null  # 몰라도 다른 이벤트는 내보낸다(inline=?)
+    fi
   fi
-  if [ -n "$inline" ]; then
+  if [ -n "$fetched" ]; then
     out=$(jq -r --argjson st "$st" --arg me "$me" --argjson inline "$inline" --argjson now "$(date +%s)" \
         --argjson after "$no_checks_after" '
       . as $pr
