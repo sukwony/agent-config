@@ -4,7 +4,7 @@
 #   원본 clone이나 그 worktree 안에서 실행한다(지울 worktree 안은 제외).
 #   PR 브랜치는 자동으로 포함한다. 브랜치 인자에는 PR이 없는 브랜치(teammate 브랜치, worktree-agent-*)를 준다.
 #   PR이 MERGED가 아니면 아무것도 지우지 않는다.
-# 검증: PR 브랜치는 PR이 MERGED이고 로컬 브랜치가 PR head와 같을 때,
+# 검증: PR 브랜치는 로컬 브랜치가 PR head와 같을 때,
 #       그 밖의 브랜치는 PR head의 조상일 때만 지운다. squash merge라 git branch -d는 쓸 수 없다.
 # 출력 줄:
 #   PULLED | PULL_FAILED <이유>
@@ -66,9 +66,10 @@ for b in "$head_branch" "$@"; do
   fi
   wt=$(worktree_of "$b")
   if [ -n "$wt" ]; then
-    case "$cwd/" in "$(cd "$wt" 2>/dev/null && pwd -P)/"*)
-      echo "KEPT $b cwd is inside $wt"; code=1; continue ;;
-    esac
+    wt_real=$(cd "$wt" 2>/dev/null && pwd -P)  # 디렉터리가 이미 없으면 비어 있다
+    if [ -n "$wt_real" ]; then
+      case "$cwd/" in "$wt_real/"*) echo "KEPT $b cwd is inside $wt"; code=1; continue ;; esac
+    fi
     if [ -n "$(git -C "$wt" status --porcelain 2>/dev/null)" ]; then
       echo "KEPT $b uncommitted changes in $wt"; code=1; continue
     fi
