@@ -17,32 +17,17 @@ disable-model-invocation: true
 ## 띄우기
 
 1. ListAgents 결과 첫 줄의 "This session is <이름>"에서 이 세션 이름을 확인한다.
-2. 작업 디렉터리를 `git rev-parse --show-toplevel`로 정한다. worktree 안이면 원본 clone의 최상위(`git worktree list`의 첫 줄)를 쓴다.
-3. 이슈마다 아래 지시문을 scratchpad에 `prompt-<FILE-ID>.md`로 쓴다. 이슈마다 Write 도구로 따로 쓰고, 셸 heredoc이나 변수 치환으로 만들지 않는다. 이슈 내용에는 없고 이 대화에만 있는 사실(예: 다른 진행 중 작업과 겹치는 파일)이 있을 때만 `메모:` 줄을 덧붙인다.
+2. 이슈마다 아래 지시문을 scratchpad에 `prompt-<FILE-ID>.md`로 쓴다. 이슈마다 Write 도구로 따로 쓰고, 셸 heredoc이나 변수 치환으로 만들지 않는다. 이슈 내용에는 없고 이 대화에만 있는 사실(예: 다른 진행 중 작업과 겹치는 파일)이 있을 때만 `메모:` 줄을 덧붙인다.
 
    ```
    이슈 <ID>를 이 리포의 이슈 트래커 문서(<문서 경로>)와 edit-review-loop 스킬 절차대로 머지 뒤 정리(7단계)까지 진행한다. 상태 표시, PR과 이슈 연결, 댓글은 트래커 문서를 따른다. 문서에 시점이 적혀 있지 않으면 작업을 시작할 때 진행 중으로 표시하고, PR을 머지한 뒤 결과를 댓글로 남기고 완료로 표시한다. 판단이 필요하면 이 pane에서 사용자에게 묻는다. 머지 뒤 `main` CI는 `<이 세션 이름>`이 지켜본다. 머지 뒤 정리(7단계)와 트래커의 댓글·완료 표시를 모두 마치면 SendMessage로 `<이 세션 이름>`에 보고한다. 보고의 첫 줄은 "[<ID>] 완료"이고, 이어서 PR 링크, 요약(2~3문장), 작업 중 내린 주요 결정, 남은 후속 작업(edit-review-loop 최종 보고에 적는 고치지 않은 지적과 그 최종 분류·이유 포함)을 한 줄씩 적는다. 머지할 수 없거나 막히면 첫 줄을 "[<ID>] 막힘"으로 하고 사유와 지금까지 한 일을 적는다.
    ```
 
-4. 이 pane과 같은 탭에 띄운다. 이전 호출에서 띄운 작업자 pane이 남아 있으면 그 아래에 이어 붙인다.
-
-   ```sh
-   rex block ls -w "$(rex whoami --json | jq -r .window_id)" --json \
-     | jq -r '[.blocks[] | select(.label // "" | startswith("issue-"))] | last | .block_id // empty'
-   ```
-
-   출력이 있으면 그 block에서 `--split below`, 없으면 `-b "$REX_BLOCK" --split right`로 띄운다.
-
-   ```sh
-   rex split -b <기준 block> --split <방향> --label 'issue-<FILE-ID>' --focus=false --json \
-     -c <작업 디렉터리> -- sh -c 'exec claude "$(cat <prompt 파일>)"'
-   ```
-
-   같은 호출의 다음 이슈는 출력의 `block_ids[0]`에서 `--split below`로 띄운다.
+3. 이슈마다 리포 안에서 `~/.claude/skills/issue-pane/spawn-worker.sh <FILE-ID> <prompt 파일>`을 실행한다. 이 pane과 같은 탭에, 이미 띄운 작업자 pane이 있으면 그 아래에, 없으면 오른쪽에 띄우고 새 block ID를 출력한다.
 
 ## 보고를 받으면
 
-- "완료": 보고에 적힌 PR이 머지되었는지 `gh pr view <PR> --json state,mergeCommit`으로, 이슈가 완료 상태인지 트래커 문서의 조회 방법으로 확인한다. 완료 상태가 아니면 사용자에게 알린다. 머지 커밋 SHA로 edit-review-loop 6단계의 **모니터**를 백그라운드로 띄우고(결과는 6단계 표대로 처리하고, `main` CI 실패 처리 절차는 리포의 `AGENTS.md`·`CLAUDE.md`에서 찾는다), 작업자 pane을 `rex block close`로 바로 닫고, 보고의 요약·주요 결정을 사용자에게 전한다. 보고의 후속 작업은 아래 세 분류로 나눠 사용자에게 전한다. 어느 분류인지 판단하기 어려우면 범위 결정으로 묻는다.
+- "완료": 보고에 적힌 PR이 머지되었는지 `gh pr view <PR> --json state,mergeCommit`으로, 이슈가 완료 상태인지 트래커 문서의 조회 방법으로 확인한다. 완료 상태가 아니면 사용자에게 알린다. PR 번호로 edit-review-loop 6단계의 **모니터**를 백그라운드로 띄우고(결과는 6단계 표대로 처리하고, `main` CI 실패 처리 절차는 리포의 `AGENTS.md`·`CLAUDE.md`에서 찾는다), 작업자 pane을 `rex block close`로 바로 닫고, 보고의 요약·주요 결정을 사용자에게 전한다. 보고의 후속 작업은 아래 세 분류로 나눠 사용자에게 전한다. 어느 분류인지 판단하기 어려우면 범위 결정으로 묻는다.
   - 해야 하는 일(크기와 관계없이): edit-review-loop 2단계의 MUST-FIX 정의에 해당하는 것. 트래커 문서의 생성 방법으로 이슈를 만든다. 이 대화에서 사용자가 후속 이슈를 만들라고 하지 않았으면 이슈로 만들지 먼저 묻는다.
   - nit: MUST-FIX 정의에 해당하지 않는 것(사용자에게 보이지만 동작이 틀리지 않는 작은 흠 포함). 이슈로 만들지 않고 사용자에게 전하기만 한다.
   - 범위 결정: 할지, 어디까지 할지 사용자가 정해야 하는 것(예: 요구에 없던 기능, 비용이 큰 동작 변경). 사용자에게 묻고, 하기로 하면 트래커 문서의 생성 방법으로 이슈를 만든다.
