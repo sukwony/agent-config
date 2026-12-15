@@ -5,7 +5,17 @@
 #   OK | NO_RUNS                          0  (NO_RUNS: 10분 안에 run이 생기지 않음)
 #   CI_FAILED <run-id>...                 1
 #   MONITOR_ERROR <run-id 또는 이유>...   2  (CI 실패가 함께 있으면 CI_FAILED 줄 다음에 출력)
+#   CANCELLED <run-id>...                 0  (취소된 뒤 10분 안에 후속 run이 없음. 다른 결과 줄이 있으면 그 다음에 출력하고 그 종료 코드를 따름)
+# 취소된 run은 후속 run(같은 워크플로의 더 늦은 main push run 중 compare 결과가 ahead인 run)이 있으면
+# 진행 줄 "run <id> cancelled, superseded by <후속 id> (<후속 SHA>)"를 출력하고 후속 run의 결과로 판정한다.
+# 결과 줄의 run-id는 판정에 쓴 run의 id다.
+# 대기 간격(초)과 횟수는 환경 변수로 바꿀 수 있다(테스트용):
+#   WATCH_MAIN_CI_INTERVAL(15), WATCH_MAIN_CI_WAIT_TRIES(40), WATCH_MAIN_CI_SETTLE_TRIES(8)
 set -u
+
+interval=${WATCH_MAIN_CI_INTERVAL:-15}
+wait_tries=${WATCH_MAIN_CI_WAIT_TRIES:-40}
+settle_tries=${WATCH_MAIN_CI_SETTLE_TRIES:-8}
 
 if [ $# -ne 2 ]; then
   echo "MONITOR_ERROR usage: watch-main-ci.sh <owner/repo> <pr>"
@@ -25,17 +35,63 @@ list_runs() {
   gh run list -R "$repo" -c "$sha" -e push --json databaseId -q '.[].databaseId'
 }
 
+# run이 끝날 때까지 지켜보고 "status conclusion"을 출력한다.
+# watch가 상태 확정 전에 끝나면(대기 중 취소 등) 잠시 더 조회한다.
+watch_run() {
+  local id=$1 result
+  gh run watch "$id" -R "$repo" --exit-status --compact -i 30 >/dev/null 2>&1
+  # watch의 종료 코드는 API 오류에서도 0이 아니므로 결론은 run view로 판정한다.
+  for _ in $(seq "$settle_tries"); do
+    result=$(gh run view "$id" -R "$repo" --json status,conclusion -q '.status + " " + .conclusion') || return 1
+    case "$result" in "completed "*) break ;; esac
+    sleep "$interval"
+  done
+  echo "$result"
+}
+
+# 취소된 run의 후속 run을 찾아 "<id> <headSha>"를 출력한다.
+# 종료 코드: 0 찾음, 1 대기 시간 안에 없음, 2 마지막 조회에서 gh 호출이 실패함
+find_successor() {
+  local id=$1 info wf created base cands cid csha status failed=0
+  info=$(gh run view "$id" -R "$repo" --json workflowDatabaseId,createdAt,headSha \
+    -q '"\(.workflowDatabaseId) \(.createdAt) \(.headSha)"') || return 2
+  read -r wf created base <<<"$info"
+  for _ in $(seq "$wait_tries"); do
+    failed=0
+    if cands=$(gh run list -R "$repo" -w "$wf" -b main -e push -L 50 \
+      --json databaseId,createdAt,headSha \
+      -q "sort_by(.createdAt) | reverse | .[]
+          | select(.createdAt > \"$created\" and .headSha != \"$base\")
+          | \"\(.databaseId) \(.headSha)\""); then
+      while read -r cid csha; do
+        [ -n "$cid" ] || continue
+        if ! status=$(gh api "repos/$repo/compare/$base...$csha" -q .status </dev/null); then
+          failed=1
+        elif [ "$status" = ahead ]; then
+          echo "$cid $csha"
+          return 0
+        fi
+      done <<<"$cands"
+    else
+      failed=1
+    fi
+    sleep "$interval"
+  done
+  [ "$failed" -eq 0 ] && return 1
+  return 2
+}
+
 # run이 생길 때까지 최대 10분 기다린다.
 ids=""
 list_ok=0
-for _ in $(seq 40); do
+for _ in $(seq "$wait_tries"); do
   if ids=$(list_runs); then
     list_ok=1
     [ -n "$ids" ] && break
   else
     list_ok=0
   fi
-  sleep 15
+  sleep "$interval"
 done
 if [ -z "$ids" ]; then
   if [ "$list_ok" -eq 1 ]; then echo "NO_RUNS"; exit 0; fi
@@ -45,6 +101,7 @@ fi
 
 seen=" "
 failed=""
+cancelled=""
 errors=""
 while :; do
   new=""
@@ -55,19 +112,33 @@ while :; do
 
   for id in $new; do
     seen="$seen$id "
-    gh run watch "$id" -R "$repo" --exit-status --compact -i 30 >/dev/null 2>&1
-    # watch의 종료 코드는 API 오류에서도 0이 아니므로 결론은 run view로 판정한다.
-    if result=$(gh run view "$id" -R "$repo" --json status,conclusion -q '.status + " " + .conclusion'); then
-      echo "run $id $result"
+    cur=$id
+    while :; do
+      if ! result=$(watch_run "$cur"); then
+        echo "run $cur view-failed"
+        errors="$errors $cur"
+        break
+      fi
+      echo "run $cur $result"
       case "$result" in
         "completed success" | "completed skipped" | "completed neutral") ;;
-        "completed "?*) failed="$failed $id" ;;
-        *) errors="$errors $id" ;;
+        "completed cancelled")
+          next=$(find_successor "$cur")
+          case $? in
+            0)
+              echo "run $cur cancelled, superseded by ${next%% *} (${next#* })"
+              cur=${next%% *}
+              continue
+              ;;
+            1) cancelled="$cancelled $cur" ;;
+            *) errors="$errors $cur-successor-lookup-failed" ;;
+          esac
+          ;;
+        "completed "?*) failed="$failed $cur" ;;
+        *) errors="$errors $cur" ;;
       esac
-    else
-      echo "run $id view-failed"
-      errors="$errors $id"
-    fi
+      break
+    done
   done
 
   if ! ids=$(list_runs); then
@@ -79,5 +150,6 @@ done
 code=0
 if [ -n "$failed" ]; then echo "CI_FAILED$failed"; code=1; fi
 if [ -n "$errors" ]; then echo "MONITOR_ERROR$errors"; [ "$code" -eq 0 ] && code=2; fi
-[ "$code" -eq 0 ] && echo "OK"
+if [ -n "$cancelled" ]; then echo "CANCELLED$cancelled"; fi
+[ "$code" -eq 0 ] && [ -z "$cancelled" ] && echo "OK"
 exit "$code"

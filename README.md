@@ -12,7 +12,7 @@
 | `claude/settings.base.json` | 컴퓨터마다 같게 둘 설정 키 | `~/.claude/settings.json`에 합침 |
 | `AGENTS.md`, `CLAUDE.md` | 이 리포를 고칠 때 적용하는 지침 | 설치하지 않음 |
 | `docs/agents/` | 엔지니어링 스킬이 읽는 이슈 트래커·triage 라벨·도메인 문서 설정 | 설치하지 않음 |
-| `scripts/check_skills.py`, `.github/workflows/` | 스킬 frontmatter 검사와 CI | 설치하지 않음 |
+| `scripts/`, `.github/workflows/` | 스킬 frontmatter 검사, 스킬 스크립트 테스트, CI | 설치하지 않음 |
 
 ## 필요 조건
 
