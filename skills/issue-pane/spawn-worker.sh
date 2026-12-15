@@ -28,9 +28,8 @@ else
   anchor=$REX_BLOCK direction=right
 fi
 
-prompt=$(cd "$(dirname "$prompt")" && pwd)/$(basename "$prompt")
 out=$(rex split -b "$anchor" --split "$direction" --label "issue-$file_id" --focus=false --json \
-  -c "$workdir" -- sh -c "exec claude \"\$(cat $(printf %q "$prompt"))\"") || { echo "ERROR rex split failed"; exit 1; }
+  -c "$workdir" -- claude "$(cat "$prompt")") || { echo "ERROR rex split failed"; exit 1; }
 id=$(jq -r '.block_ids[0] // empty' <<<"$out")
 [ -n "$id" ] || { echo "ERROR rex split returned no block ID"; exit 1; }
 echo "$id"

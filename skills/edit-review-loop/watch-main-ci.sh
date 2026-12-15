@@ -10,12 +10,12 @@
 # 진행 줄 "run <id> cancelled, superseded by <후속 id> (<후속 SHA>)"를 출력하고 후속 run의 결과로 판정한다.
 # 결과 줄의 run-id는 판정에 쓴 run의 id다.
 # 대기 간격(초)과 횟수는 환경 변수로 바꿀 수 있다(테스트용):
-#   WATCH_MAIN_CI_INTERVAL(15), WATCH_MAIN_CI_WAIT_TRIES(40), WATCH_MAIN_CI_SETTLE_TRIES(8)
+#   WATCH_MAIN_CI_INTERVAL(15), WATCH_MAIN_CI_WAIT_TRIES(40), WATCH_MAIN_CI_RUN_TRIES(비우면 제한 없음)
 set -u
 
 interval=${WATCH_MAIN_CI_INTERVAL:-15}
 wait_tries=${WATCH_MAIN_CI_WAIT_TRIES:-40}
-settle_tries=${WATCH_MAIN_CI_SETTLE_TRIES:-8}
+run_tries=${WATCH_MAIN_CI_RUN_TRIES:-}
 
 if [ $# -ne 2 ]; then
   echo "MONITOR_ERROR usage: watch-main-ci.sh <owner/repo> <pr>"
@@ -35,15 +35,20 @@ list_runs() {
   gh run list -R "$repo" -c "$sha" -e push --json databaseId -q '.[].databaseId'
 }
 
-# run이 끝날 때까지 지켜보고 "status conclusion"을 출력한다.
-# watch가 상태 확정 전에 끝나면(대기 중 취소 등) 잠시 더 조회한다.
+# run이 끝날 때까지 상태를 조회하고 "status conclusion"을 출력한다.
+# run_tries번 조회해도 끝나지 않으면 마지막 상태를 출력한다. 조회가 3번 연속 실패하면 1을 돌려준다.
 watch_run() {
-  local id=$1 result
-  gh run watch "$id" -R "$repo" --exit-status --compact -i 30 >/dev/null 2>&1
-  # watch의 종료 코드는 API 오류에서도 0이 아니므로 결론은 run view로 판정한다.
-  for _ in $(seq "$settle_tries"); do
-    result=$(gh run view "$id" -R "$repo" --json status,conclusion -q '.status + " " + .conclusion') || return 1
-    case "$result" in "completed "*) break ;; esac
+  local id=$1 result n=0 errs=0
+  while :; do
+    if result=$(gh run view "$id" -R "$repo" --json status,conclusion -q '.status + " " + .conclusion'); then
+      errs=0
+      case "$result" in "completed "*) break ;; esac
+      n=$((n + 1))
+      if [ -n "$run_tries" ] && [ "$n" -ge "$run_tries" ]; then break; fi
+    else
+      errs=$((errs + 1))
+      if [ "$errs" -ge 3 ]; then return 1; fi
+    fi
     sleep "$interval"
   done
   echo "$result"
