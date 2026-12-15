@@ -36,14 +36,19 @@ list_runs() {
 }
 
 # run이 끝날 때까지 상태를 조회하고 "status conclusion"을 출력한다.
-# run_tries번 조회해도 끝나지 않으면 마지막 상태를 출력한다.
+# run_tries번 조회해도 끝나지 않으면 마지막 상태를 출력한다. 조회가 3번 연속 실패하면 1을 돌려준다.
 watch_run() {
-  local id=$1 result n=0
+  local id=$1 result n=0 errs=0
   while :; do
-    result=$(gh run view "$id" -R "$repo" --json status,conclusion -q '.status + " " + .conclusion') || return 1
-    case "$result" in "completed "*) break ;; esac
-    n=$((n + 1))
-    if [ -n "$run_tries" ] && [ "$n" -ge "$run_tries" ]; then break; fi
+    if result=$(gh run view "$id" -R "$repo" --json status,conclusion -q '.status + " " + .conclusion'); then
+      errs=0
+      case "$result" in "completed "*) break ;; esac
+      n=$((n + 1))
+      if [ -n "$run_tries" ] && [ "$n" -ge "$run_tries" ]; then break; fi
+    else
+      errs=$((errs + 1))
+      if [ "$errs" -ge 3 ]; then return 1; fi
+    fi
     sleep "$interval"
   done
   echo "$result"

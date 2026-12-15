@@ -18,7 +18,7 @@ PR = "7"
 
 # 가짜 gh: 시나리오 JSON(FAKE_GH_SCENARIO)을 읽고 호출 횟수를 상태 파일(FAKE_GH_STATE)에 남긴다.
 # - run list: 호출할 때마다 list 횟수가 1 늘고, visible_after < list 횟수인 run만 보인다.
-# - run view: status를 요청할 때마다 그 run의 views에서 다음 값을 꺼낸다(마지막 값은 반복).
+# - run view: status를 요청할 때마다 그 run의 views에서 다음 값을 꺼낸다(마지막 값은 반복, error면 호출 실패).
 # - api repos/<repo>/compare/<base>...<head>: compare 표의 status(없으면 behind, error면 호출 실패).
 FAKE_GH = r'''#!/usr/bin/env python3
 import json, os, subprocess, sys
@@ -88,7 +88,11 @@ try:
     elif cmd == ["run", "view"]:
         run = next(r for r in scenario["runs"] if str(r["databaseId"]) == args[2])
         fields = (opt("--json") or "").split(",")
-        emit(as_object(run, "status" in fields))
+        obj = as_object(run, "status" in fields)
+        if obj["status"] == "error":
+            sys.stderr.write("fake gh: HTTP 502\n")
+            sys.exit(1)
+        emit(obj)
     elif args[0] == "api":
         path = args[1]
         base_head = path.rsplit("/compare/", 1)[1]
@@ -238,6 +242,18 @@ SCENARIOS = [
         "name": "상태가 끝내 확정되지 않으면 MONITOR_ERROR",
         "runs": [run(100, SHA_A, T0, ["in_progress "])],
         "lines": ["run 100 in_progress ", "MONITOR_ERROR 100"],
+        "code": 2,
+    },
+    {
+        "name": "run view가 잠깐 실패해도 다시 조회해 판정",
+        "runs": [run(100, SHA_A, T0, ["error", "error", "completed success"])],
+        "lines": ["run 100 completed success", "OK"],
+        "code": 0,
+    },
+    {
+        "name": "run view가 3번 연속 실패하면 MONITOR_ERROR",
+        "runs": [run(100, SHA_A, T0, ["error"])],
+        "lines": ["run 100 view-failed", "MONITOR_ERROR 100"],
         "code": 2,
     },
     {
