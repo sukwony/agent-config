@@ -18,3 +18,4 @@ jobs:
           python-version: "3.12"
       - run: pip install pyyaml
       - run: python scripts/check_skills.py
+      - run: python scripts/test_watch_main_ci.py
