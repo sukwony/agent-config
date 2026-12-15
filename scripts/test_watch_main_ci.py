@@ -19,7 +19,7 @@ PR = "7"
 # 가짜 gh: 시나리오 JSON(FAKE_GH_SCENARIO)을 읽고 호출 횟수를 상태 파일(FAKE_GH_STATE)에 남긴다.
 # - run list: 호출할 때마다 list 횟수가 1 늘고, visible_after < list 횟수인 run만 보인다.
 # - run view: status를 요청할 때마다 그 run의 views에서 다음 값을 꺼낸다(마지막 값은 반복).
-# - api repos/<repo>/compare/<base>...<head>: compare 표의 status(없으면 behind).
+# - api repos/<repo>/compare/<base>...<head>: compare 표의 status(없으면 behind, error면 호출 실패).
 FAKE_GH = r'''#!/usr/bin/env python3
 import json, os, subprocess, sys
 
@@ -83,6 +83,8 @@ try:
             runs = [r for r in runs if r.get("headBranch", "main") == opt("-b")]
         if opt("-e"):
             runs = [r for r in runs if r.get("event", "push") == opt("-e")]
+        if opt("-w"):
+            runs = [r for r in runs if str(r["workflowDatabaseId"]) == opt("-w")]
         runs = sorted(runs, key=lambda r: r["createdAt"], reverse=True)
         emit([as_object(r, False) for r in runs])
     elif cmd == ["run", "view"]:
@@ -92,7 +94,11 @@ try:
     elif args[0] == "api":
         path = args[1]
         base_head = path.rsplit("/compare/", 1)[1]
-        emit({"status": scenario.get("compare", {}).get(base_head, "behind")})
+        status = scenario.get("compare", {}).get(base_head, "behind")
+        if status == "error":
+            sys.stderr.write("fake gh: HTTP 502\n")
+            sys.exit(1)
+        emit({"status": status})
     else:
         sys.stderr.write("fake gh: unsupported %r\n" % args)
         sys.exit(1)
@@ -194,6 +200,16 @@ SCENARIOS = [
         "compare": {SHA_A + "..." + SHA_X: "diverged"},
         "lines": ["run 100 completed cancelled", "CANCELLED 100"],
         "code": 0,
+    },
+    {
+        "name": "compare 호출이 계속 실패하면 CANCELLED가 아니라 MONITOR_ERROR",
+        "runs": [
+            run(100, SHA_A, T0, ["completed cancelled"]),
+            run(200, SHA_B, T1, ["completed success"]),
+        ],
+        "compare": {SHA_A + "..." + SHA_B: "error"},
+        "lines": ["run 100 completed cancelled", "MONITOR_ERROR 100-successor-lookup-failed"],
+        "code": 2,
     },
     {
         "name": "다른 워크플로의 run은 후속 run이 아님",

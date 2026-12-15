@@ -50,30 +50,34 @@ watch_run() {
 }
 
 # 취소된 run의 후속 run을 찾아 "<id> <headSha>"를 출력한다.
-# 종료 코드: 0 찾음, 1 대기 시간 안에 없음, 2 조회가 한 번도 성공하지 않음
+# 종료 코드: 0 찾음, 1 대기 시간 안에 없음, 2 마지막 조회에서 gh 호출이 실패함
 find_successor() {
-  local id=$1 info wf created base cands cid csha status ok=0
+  local id=$1 info wf created base cands cid csha status failed=0
   info=$(gh run view "$id" -R "$repo" --json workflowDatabaseId,createdAt,headSha \
     -q '"\(.workflowDatabaseId) \(.createdAt) \(.headSha)"') || return 2
   read -r wf created base <<<"$info"
   for _ in $(seq "$wait_tries"); do
-    if cands=$(gh run list -R "$repo" -b main -e push -L 50 \
-      --json databaseId,workflowDatabaseId,createdAt,headSha \
+    failed=0
+    if cands=$(gh run list -R "$repo" -w "$wf" -b main -e push -L 50 \
+      --json databaseId,createdAt,headSha \
       -q "sort_by(.createdAt) | reverse | .[]
-          | select(.workflowDatabaseId == $wf and .createdAt > \"$created\" and .headSha != \"$base\")
+          | select(.createdAt > \"$created\" and .headSha != \"$base\")
           | \"\(.databaseId) \(.headSha)\""); then
-      ok=1
       while read -r cid csha; do
         [ -n "$cid" ] || continue
-        if status=$(gh api "repos/$repo/compare/$base...$csha" -q .status) && [ "$status" = ahead ]; then
+        if ! status=$(gh api "repos/$repo/compare/$base...$csha" -q .status </dev/null); then
+          failed=1
+        elif [ "$status" = ahead ]; then
           echo "$cid $csha"
           return 0
         fi
       done <<<"$cands"
+    else
+      failed=1
     fi
     sleep "$interval"
   done
-  [ "$ok" -eq 1 ] && return 1
+  [ "$failed" -eq 0 ] && return 1
   return 2
 }
 
