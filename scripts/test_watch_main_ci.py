@@ -72,8 +72,6 @@ cmd = args[:2]
 try:
     if cmd == ["pr", "view"]:
         emit({"mergeCommit": {"oid": scenario["merge_sha"]}})
-    elif cmd == ["run", "watch"]:
-        pass
     elif cmd == ["run", "list"]:
         state["lists"] += 1
         runs = [r for r in scenario["runs"] if r.get("visible_after", 0) < state["lists"]]
@@ -222,7 +220,7 @@ SCENARIOS = [
         "code": 0,
     },
     {
-        "name": "watch가 끝난 뒤 늦게 취소로 확정되면 취소 판정을 거침",
+        "name": "조회 중 늦게 취소로 확정되면 취소 판정을 거침",
         "runs": [
             run(100, SHA_A, T0, ["pending ", "pending ", "completed cancelled"]),
             run(200, SHA_B, T1, ["completed success"]),
@@ -277,7 +275,7 @@ def execute(scenario):
                 "FAKE_GH_STATE": str(tmp / "state.json"),
                 "WATCH_MAIN_CI_INTERVAL": "0",
                 "WATCH_MAIN_CI_WAIT_TRIES": "3",
-                "WATCH_MAIN_CI_SETTLE_TRIES": "3",
+                "WATCH_MAIN_CI_RUN_TRIES": "3",
             }
         )
         proc = subprocess.run(

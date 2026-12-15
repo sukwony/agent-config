@@ -4,8 +4,7 @@
 #   원본 clone이나 그 worktree 안에서 실행한다(지울 worktree 안은 제외).
 #   PR 브랜치는 자동으로 포함한다. 브랜치 인자에는 PR이 없는 브랜치(teammate 브랜치, worktree-agent-*)를 준다.
 #   PR이 MERGED가 아니면 아무것도 지우지 않는다.
-# 검증: PR 브랜치는 로컬 브랜치가 PR head와 같을 때,
-#       그 밖의 브랜치는 PR head의 조상일 때만 지운다. squash merge라 git branch -d는 쓸 수 없다.
+# 검증: 로컬 브랜치가 PR head의 조상(같은 커밋 포함)일 때만 지운다. squash merge라 git branch -d는 쓸 수 없다.
 # 출력 줄:
 #   PULLED | PULL_FAILED <이유>
 #   REMOVED_WORKTREE <경로>
@@ -59,9 +58,7 @@ worktree_of() {  # 브랜치를 checkout한 worktree 경로
 for b in "$head_branch" "$@"; do
   if ! g show-ref --verify -q "refs/heads/$b"; then echo "ABSENT $b"; continue; fi
   ref=refs/heads/$b  # 같은 이름의 태그와 헷갈리지 않게 전체 ref로 비교한다
-  if [ "$b" = "$head_branch" ]; then
-    if [ "$(g rev-parse "$ref")" != "$head_oid" ]; then echo "KEPT $b differs from PR head"; code=1; continue; fi
-  elif ! g merge-base --is-ancestor "$ref" "$head_oid" 2>/dev/null; then
+  if ! g merge-base --is-ancestor "$ref" "$head_oid" 2>/dev/null; then
     echo "KEPT $b not contained in PR head"; code=1; continue
   fi
   wt=$(worktree_of "$b")
@@ -81,8 +78,8 @@ done
 
 # 이번 작업의 브랜치(KEPT 포함)는 위에서 보고했으므로 빼고 나머지를 알린다.
 mine=$(printf '%s\n' "$default" "$head_branch" "$@")
-g worktree list --porcelain | awk -v m="$main_dir" -v mine="$(echo $mine)" '
-  BEGIN { n = split(mine, a, " "); for (i = 1; i <= n; i++) skip[a[i]] = 1 }
+g worktree list --porcelain | MINE=$mine awk -v m="$main_dir" '
+  BEGIN { n = split(ENVIRON["MINE"], a, "\n"); for (i = 1; i <= n; i++) skip[a[i]] = 1 }
   /^worktree / { p = substr($0, 10) }
   /^branch / && p != m && !(substr($0, 19) in skip) { print "OTHER_WORKTREE " p " " substr($0, 19) }
   /^detached/ && p != m { print "OTHER_WORKTREE " p " (detached)" }'
