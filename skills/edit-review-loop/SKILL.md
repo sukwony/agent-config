@@ -44,13 +44,13 @@ PR마다 모니터를 두고, 사용자 알림을 기다리지 않는다. 모니
 - `MERGE_STATE DIRTY`: `origin/main`으로 rebase하고 검사를 다시 실행한 뒤 `--force-with-lease`로 push한다. conflict가 있으면 CI가 돌지 않으므로 CI를 기다리지 않는다. `BEHIND`는 리포 조건이 요구할 때만 rebase한다.
 - `NEW_REVIEW`(`APPROVED` 제외)·`NEW_COMMENT`: 내용과 선택지를 사용자에게 보고한다. 설계 판단이 필요한 항목은 사용자가 결정한 뒤 반영한다.
 - `NO_CHECKS`: 0단계의 리포 조건이 이 PR처럼 CI가 돌지 않는 PR을 "CI 통과"로 본다고 정해 두었으면(예: 문서만 바뀐 PR) `CI_PASSED`처럼 처리한다. 그런 조건이 없으면 CI가 돌지 않는 이유를 확인해 사용자에게 보고한다.
-- `CI_PASSED`·`NEW_REVIEW APPROVED`: 머지 조건(5단계)을 확인한다. 충족하면 0단계의 rebase 기준을 확인해, 해당하면 위와 같이 rebase한다. 해당하지 않으면 PR에 있는 `proposed` 상태 ADR을 `accepted`로 바꾸고, CI 통과 뒤 머지한다.
+- `CI_PASSED`·`NEW_REVIEW APPROVED`: 머지 조건(5단계)을 확인한다. 충족하면 0단계의 rebase 기준을 확인해, 해당하면 위와 같이 rebase한다. 해당하지 않으면 머지한다.
 
 ## 5. 머지 조건
 
 - CI 통과
 - PR 본문 Merge Danger의 door가 two-way
-- 리포가 승인을 요구하는 파일을 바꿨으면 **유효한 승인**: GitHub 리뷰 상태가 `APPROVED`이고, 승인한 커밋 뒤의 변경이 ADR `accepted` 변경과 기계적 conflict 해소(이름·경로 맞추기)뿐이다. 다른 변경이 있으면 바뀐 점을 PR 코멘트로 남기고 다시 승인받는다.
+- 리포가 승인을 요구하는 파일을 바꿨으면 **유효한 승인**: GitHub 리뷰 상태가 `APPROVED`이고, 승인한 커밋 뒤의 변경이 기계적 conflict 해소(이름·경로 맞추기)뿐이다. 다른 변경이 있으면 바뀐 점을 PR 코멘트로 남기고 다시 승인받는다.
 
 조건을 충족하면 사용자에게 묻지 않고 머지한다. 이 절차를 따르라는 지시가 PR 생성과 머지의 승인이다. 충족하지 않으면 머지하지 않고 PR 링크와 이유를 사용자에게 보고한다.
 
