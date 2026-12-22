@@ -9,12 +9,6 @@
   "enabledPlugins": {
     "mattpocock-skills@claude-plugins-official": true
   },
-  "modelSettings": {
-    "claude-opus-5-5": {
-      "effortLevel": "medium"
-    }
-  },
-  "advisorModel": "fable",
   "tui": "fullscreen",
   "autoMemoryEnabled": true
 }
