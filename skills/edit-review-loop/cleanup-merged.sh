@@ -57,7 +57,7 @@ worktree_of() {  # 브랜치를 checkout한 worktree 경로
 }
 
 running_in() {  # worktree에 설치된 프로그램(실행 파일이나 인터프리터가 돌리는 스크립트가 그 안에 있음) 중 그 안에서 도는 것
-  ps -axo pid=,command= | DIR="$1/" awk '
+  ps -axo pid=,command= | DIR="$1/" LC_ALL=C awk '
     { pid = $1; sub(/^ *[0-9]+ +/, ""); script = $0
       if (!sub(/^([^ ]*\/)?(node|bun|deno|ruby|[Pp]ython[0-9.]*)( +-[^ ]*)* +/, "", script)) script = ""
       if (index($0, ENVIRON["DIR"]) == 1 || index(script, ENVIRON["DIR"]) == 1) print pid }' | while read -r p; do
@@ -101,8 +101,9 @@ for b in "$head_branch" "$@"; do
     if [ -n "$wt_real" ]; then
       case "$cwd/" in "$wt_real/"*) echo "KEPT $b cwd is inside $wt"; code=1; continue ;; esac
     fi
-    if [ -n "$wt_real" ] && { ! changes=$(git -C "$wt" status --porcelain 2>/dev/null) || [ -n "$changes" ]; }; then
-      echo "KEPT $b uncommitted changes in $wt"; code=1; continue
+    if [ -n "$wt_real" ]; then
+      if ! changes=$(git -C "$wt" status --porcelain 2>/dev/null); then echo "KEPT $b git status failed in $wt"; code=1; continue; fi
+      if [ -n "$changes" ]; then echo "KEPT $b uncommitted changes in $wt"; code=1; continue; fi
     fi
     [ -z "$wt_real" ] || stop_running "$wt_real"
     if ! g worktree remove "$wt" 2>/dev/null; then echo "KEPT $b worktree remove failed: $wt"; code=1; continue; fi
