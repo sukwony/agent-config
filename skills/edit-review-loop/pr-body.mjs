@@ -36,10 +36,12 @@ const decoded = (link) => {
 };
 const images = new Set([...shown.matchAll(/<img\b[^>]*?\ssrc="([^"]*)"/g)].map(([, link]) => decoded(plain(link))).filter((link) => !/^https?:/.test(link)));
 
-const blanks = text.match(/@@(?!\s).*?\S@@/g);
+const attributes = [...shown.matchAll(/\s(?:href|src|alt)="([^"]*)"/g)].map(([, value]) => decoded(plain(value)));
+const blanks = [text, ...attributes].join("\n").match(/@@(?!\s).*?\S@@/g);
 if (blanks) fail(`채우지 않은 자리: ${[...new Set(blanks)].join(" ")}`);
 const broken = text.match(/!\[.*/g);
 if (broken) fail(`그림으로 읽히지 않는 표기(경로에 공백이나 괄호가 있으면 ![설명](</경로/그림.png>)로 적는다): ${broken.join(" ")}`);
+if (/<img\b(?![^>]*\ssrc=")/.test(shown)) fail("주소가 사라진 그림이 있다(file://가 아니라 절대 경로로 적는다)");
 const missing = [...images].filter((path) => !path.startsWith("/") || !existsSync(path));
 if (missing.length) fail(`없는 그림(절대 경로로 적는다): ${missing.join(" ")}`);
 const unwritten = [...images].filter((path) => !body.includes(path));
