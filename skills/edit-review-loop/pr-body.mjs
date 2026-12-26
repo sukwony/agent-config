@@ -19,9 +19,17 @@ const [repo, pr, file] = process.argv.slice(2);
 if (!file) fail("usage: pr-body.mjs <owner/repo> <pr> <body file>");
 if (!existsSync(file)) fail(`본문 파일이 없다: ${file}`);
 
-const CODE = /(^```[\s\S]*?^```|`[^`\n]+`)/m;
+const CODE = /^[ \t>]*(?:(?:[-*+]|\d+\.)[ \t]+)*(?:(`{3,})[^`\n]*|(~{3,})[^\n]*)(?:\n[\s\S]*?^[ \t>]*(?:\1\2)[`~]*[ \t]*$|(?![^\n])[\s\S]*)|(?<!`)(`+)(?!`)[^\n]*?(?<!`)\3(?!`)/gm;
 const IMAGE = /(!\[[^\]\n]*\]\()(https?:\/\/[^)\s]+|\/[^\n]+?\.(?:png|jpe?g|gif|webp))(\))|(<img\b[^>]*?\ssrc=")(https?:\/\/[^"]+|\/[^"\n]+)("[^>]*>)/gi;
-const inProse = (text, change) => text.split(CODE).map((part, index) => (index % 2 ? part : change(part))).join("");
+function inProse(text, change) {
+  let end = 0;
+  let changed = "";
+  for (const { 0: code, index } of text.matchAll(CODE)) {
+    changed += change(text.slice(end, index)) + code;
+    end = index + code.length;
+  }
+  return changed + change(text.slice(end));
+}
 
 const body = readFileSync(file, "utf8");
 const blanks = new Set();
