@@ -35,7 +35,7 @@ worktree에서 작업한다. 동작이 바뀌는 코드(기능 추가, 버그 �
 
 ## 3. PR
 
-PR 본문은 `/mattpocock-skills:pr` 형식으로 쓴다.
+PR 본문은 `/mattpocock-skills:pr` 형식으로 쓴다. 본문에 넣을 그림이 있거나 나중에 채울 자리(`@@이름@@`)를 두었으면 `~/.claude/skills/edit-review-loop/pr-body.mjs <owner>/<repo> <PR> <본문 파일>`로 올린다. 그림은 본문 파일에 로컬 절대 경로로 적는다. 빈자리가 남아 있으면 올리지 않고, 그림을 올려 그 주소로 바꾼다.
 
 ## 4. PR 모니터
 
