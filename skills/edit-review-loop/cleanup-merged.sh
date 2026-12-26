@@ -7,6 +7,7 @@
 # 검증: 로컬 브랜치가 PR head의 조상(같은 커밋 포함)일 때만 지운다. squash merge라 git branch -d는 쓸 수 없다.
 # 출력 줄:
 #   PULLED | PULL_FAILED <이유>
+#   STOPPED <pid> <명령>             지울 worktree의 프로그램(개발 서버 등)이 그 안에서 돌고 있어 껐다
 #   REMOVED_WORKTREE <경로>
 #   DELETED <브랜치>
 #   KEPT <브랜치> <이유>             검증 실패나 커밋하지 않은 변경. 사용자에게 알린다
@@ -55,6 +56,26 @@ worktree_of() {  # 브랜치를 checkout한 worktree 경로
     /^worktree / { p = substr($0, 10) } $0 == "branch " b { print p }'
 }
 
+running_in() {  # worktree에 설치된 프로그램 중 그 안에서 도는 것. 그 안에서 연 셸이나 에이전트 세션은 뺀다
+  ps -axo pid=,command= | DIR="$1/" awk 'index($0, ENVIRON["DIR"]) { print $1 }' | while read -r p; do
+    case "$(lsof -a -p "$p" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')/" in "$1/"*) echo "$p" ;; esac
+  done
+}
+
+stop_running() {
+  local pids
+  pids=$(running_in "$1")
+  [ -n "$pids" ] || return 0
+  ps -o pid=,command= -p "$(echo $pids | tr ' ' ',')" | cut -c1-160 | sed 's/^ */STOPPED /'
+  kill $pids 2>/dev/null
+  for _ in 1 2 3 4 5; do
+    pids=$(running_in "$1")
+    [ -n "$pids" ] || return 0
+    sleep 1
+  done
+  kill -9 $pids 2>/dev/null
+}
+
 for b in "$head_branch" "$@"; do
   if ! g show-ref --verify -q "refs/heads/$b"; then echo "ABSENT $b"; continue; fi
   ref=refs/heads/$b  # 같은 이름의 태그와 헷갈리지 않게 전체 ref로 비교한다
@@ -70,6 +91,7 @@ for b in "$head_branch" "$@"; do
     if [ -n "$(git -C "$wt" status --porcelain 2>/dev/null)" ]; then
       echo "KEPT $b uncommitted changes in $wt"; code=1; continue
     fi
+    [ -z "$wt_real" ] || stop_running "$wt_real"
     if ! g worktree remove "$wt" 2>/dev/null; then echo "KEPT $b worktree remove failed: $wt"; code=1; continue; fi
     echo "REMOVED_WORKTREE $wt"
   fi

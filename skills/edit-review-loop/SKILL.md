@@ -73,6 +73,6 @@ PR마다 모니터를 두고, 사용자 알림을 기다리지 않는다. 모니
 
 묻지 않고 바로 실행한다.
 
-원본 clone(지울 worktree 밖)에서 `~/.claude/skills/edit-review-loop/cleanup-merged.sh <owner>/<repo> <PR> [브랜치...]`를 실행한다. 브랜치 인자에는 이번 작업에서 만든 PR 없는 브랜치(teammate 브랜치, harness가 만든 `worktree-agent-*`)와, 로컬 이름이 PR 브랜치와 다른 브랜치를 준다. 스크립트가 기본 브랜치를 pull하고, 검증을 통과한 브랜치와 그 worktree를 지운다. 출력 줄의 뜻은 스크립트 첫 주석에 있다. `KEPT`·`PULL_FAILED`·`NOT_SYNCED`·`ERROR`·`OTHER_WORKTREE`·`OTHER_BRANCH` 줄은 사용자에게 알린다.
+원본 clone(지울 worktree 밖)에서 `~/.claude/skills/edit-review-loop/cleanup-merged.sh <owner>/<repo> <PR> [브랜치...]`를 실행한다. 브랜치 인자에는 이번 작업에서 만든 PR 없는 브랜치(teammate 브랜치, harness가 만든 `worktree-agent-*`)와, 로컬 이름이 PR 브랜치와 다른 브랜치를 준다. 스크립트가 기본 브랜치를 pull하고, 검증을 통과한 브랜치와 그 worktree를 지운다. 지울 worktree에서 돌던 개발 서버 등은 먼저 끈다. 출력 줄의 뜻은 스크립트 첫 주석에 있다. `KEPT`·`PULL_FAILED`·`NOT_SYNCED`·`ERROR`·`OTHER_WORKTREE`·`OTHER_BRANCH` 줄은 사용자에게 알린다.
 
 **완료 기준**: 출력에 `SYNCED`가 있고, 이번 작업의 브랜치마다 `DELETED`·`ABSENT`이거나 사용자에게 알린 `KEPT`이다.
