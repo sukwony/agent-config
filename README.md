@@ -21,6 +21,7 @@
 | `jq` | `install.sh`, 상태줄, `edit-review-loop`, `issue-pane` | 필수 |
 | mattpocock-skills 플러그인 | 공통 지침(`grilling`), `edit-review-loop`(`tdd`, `pr`) | 필수 |
 | `gh` | `edit-review-loop`, `issue-pane` | 필수 |
+| `node`, GitHub에 로그인된 `ego-browser` | `edit-review-loop`(PR 본문에 그림 올리기) | 선택: PR에 그림을 붙일 때만 |
 | Rex 터미널과 `rex` CLI | `issue-pane` | 선택: `issue-pane`을 쓸 때만 |
 
 mattpocock-skills는 `claude/settings.base.json`의 `enabledPlugins`로 켜 두지만, 설치는 따로 해 둔다.
