@@ -56,24 +56,35 @@ worktree_of() {  # 브랜치를 checkout한 worktree 경로
     /^worktree / { p = substr($0, 10) } $0 == "branch " b { print p }'
 }
 
-running_in() {  # worktree에 설치된 프로그램 중 그 안에서 도는 것. 그 안에서 연 셸이나 에이전트 세션은 뺀다
-  ps -axo pid=,command= | DIR="$1/" awk 'index($0, ENVIRON["DIR"]) { print $1 }' | while read -r p; do
+running_in() {  # worktree에 설치된 프로그램(실행 파일이나 인터프리터가 돌리는 스크립트가 그 안에 있음) 중 그 안에서 도는 것
+  ps -axo pid=,command= | DIR="$1/" awk '
+    { pid = $1; sub(/^ *[0-9]+ +/, ""); script = $0
+      if (!sub(/^([^ ]*\/)?(node|bun|deno|ruby|[Pp]ython[0-9.]*)( +-[^ ]*)* +/, "", script)) script = ""
+      if (index($0, ENVIRON["DIR"]) == 1 || index(script, ENVIRON["DIR"]) == 1) print pid }' | while read -r p; do
     case "$(lsof -a -p "$p" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')/" in "$1/"*) echo "$p" ;; esac
   done
 }
 
 stop_running() {
-  local pids
+  local pids lines left
   pids=$(running_in "$1")
   [ -n "$pids" ] || return 0
-  ps -o pid=,command= -p "$(echo $pids | tr ' ' ',')" | cut -c1-160 | sed 's/^ */STOPPED /'
+  lines=$(ps -o pid=,command= -p "$(echo $pids | tr ' ' ',')" | cut -c1-160 | sed 's/^ */STOPPED /')
   kill $pids 2>/dev/null
   for _ in 1 2 3 4 5; do
-    pids=$(running_in "$1")
-    [ -n "$pids" ] || return 0
+    left=$(running_in "$1" | grep -xF "$pids")
+    [ -n "$left" ] || break
     sleep 1
   done
-  kill -9 $pids 2>/dev/null
+  [ -z "$left" ] || { kill -9 $left 2>/dev/null; sleep 1; }
+  printf '%s\n' "$lines"
+}
+
+unremovable() {  # 지우면 안 되는 worktree면 이유를 출력한다
+  if [ "$1" = "$main_dir" ]; then echo "is the main worktree"; return; fi
+  g worktree list --porcelain | WT="$1" awk '
+    /^worktree / { p = substr($0, 10); if (index(p, ENVIRON["WT"] "/") == 1) { print "contains another worktree: " p; exit } }
+    /^locked/ && p == ENVIRON["WT"] { print "is locked"; exit }'
 }
 
 for b in "$head_branch" "$@"; do
@@ -84,11 +95,13 @@ for b in "$head_branch" "$@"; do
   fi
   wt=$(worktree_of "$b")
   if [ -n "$wt" ]; then
+    why=$(unremovable "$wt")
+    if [ -n "$why" ]; then echo "KEPT $b $wt $why"; code=1; continue; fi
     wt_real=$(cd "$wt" 2>/dev/null && pwd -P)  # 디렉터리가 이미 없으면 비어 있다
     if [ -n "$wt_real" ]; then
       case "$cwd/" in "$wt_real/"*) echo "KEPT $b cwd is inside $wt"; code=1; continue ;; esac
     fi
-    if [ -n "$(git -C "$wt" status --porcelain 2>/dev/null)" ]; then
+    if [ -n "$wt_real" ] && { ! changes=$(git -C "$wt" status --porcelain 2>/dev/null) || [ -n "$changes" ]; }; then
       echo "KEPT $b uncommitted changes in $wt"; code=1; continue
     fi
     [ -z "$wt_real" ] || stop_running "$wt_real"
