@@ -2,7 +2,7 @@
 # 머지 뒤 정리: 원본 clone의 기본 브랜치를 pull하고, 이번 작업의 worktree와 로컬 브랜치를 검증해 지운다.
 # 사용법: cleanup-merged.sh <owner/repo> <PR> [브랜치...]
 #   원본 clone이나 그 worktree 안에서 실행한다(지울 worktree 안은 제외).
-#   PR 브랜치는 자동으로 포함한다. 브랜치 인자에는 PR이 없는 브랜치(teammate 브랜치, worktree-agent-*)를 준다.
+#   PR 브랜치는 자동으로 포함한다. 브랜치 인자에는 PR이 없는 브랜치(worktree-agent-*)를 준다.
 #   PR이 MERGED가 아니면 아무것도 지우지 않는다.
 # 검증: 로컬 브랜치가 PR head의 조상(같은 커밋 포함)일 때만 지운다. squash merge라 git branch -d는 쓸 수 없다.
 # 출력 줄:
