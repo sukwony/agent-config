@@ -17,7 +17,7 @@ worktree에서 작업한다. 동작이 바뀌는 코드(기능 추가, 버그 �
 
 ## 2. 리뷰 반복
 
-리뷰어 teammate를 spawn해 변경을 리뷰받고, 최종 분류가 MUST-FIX인 지적만 고친다. MUST-FIX는 고치지 않으면 결과물을 쓰는 사람이 겪는 동작이 틀리거나 틀릴 수 있는 것(잠재 버그, 접근성 누락, 요구와 다른 동작)이고, 나머지는 NIT이다. 리뷰어에게 이 정의를 함께 전한다.
+리뷰어 subagent를 spawn해 변경을 리뷰받고, 최종 분류가 MUST-FIX인 지적만 고친다. MUST-FIX는 고치지 않으면 결과물을 쓰는 사람이 겪는 동작이 틀리거나 틀릴 수 있는 것(잠재 버그, 접근성 누락, 요구와 다른 동작)이고, 나머지는 NIT이다. 리뷰어에게 이 정의를 함께 전한다.
 
 **리뷰어 수**: 기본은 1명이다. 아래 중 하나에 해당하면 렌즈(리뷰 관점)별로 최대 3명을 띄우고, 렌즈가 더 필요하면 남는 렌즈를 기존 리뷰어들에게 나눠 묶는다.
 - 변경이 성격이 다른 여러 영역에 걸친다(예: 코드, CI 설정, 문서).
@@ -73,6 +73,6 @@ PR마다 모니터를 두고, 사용자 알림을 기다리지 않는다. 모니
 
 묻지 않고 바로 실행한다.
 
-원본 clone(지울 worktree 밖)에서 `~/.claude/skills/edit-review-loop/cleanup-merged.sh <owner>/<repo> <PR> [브랜치...]`를 실행한다. 브랜치 인자에는 이번 작업에서 만든 PR 없는 브랜치(teammate 브랜치, harness가 만든 `worktree-agent-*`)와, 로컬 이름이 PR 브랜치와 다른 브랜치를 준다. 스크립트가 기본 브랜치를 pull하고, 검증을 통과한 브랜치와 그 worktree를 지운다. 지울 worktree에서 돌던 개발 서버 등은 먼저 끈다. 출력 줄의 뜻은 스크립트 첫 주석에 있다. `KEPT`·`PULL_FAILED`·`NOT_SYNCED`·`ERROR`·`OTHER_WORKTREE`·`OTHER_BRANCH` 줄은 사용자에게 알린다.
+원본 clone(지울 worktree 밖)에서 `~/.claude/skills/edit-review-loop/cleanup-merged.sh <owner>/<repo> <PR> [브랜치...]`를 실행한다. 브랜치 인자에는 이번 작업에서 만든 PR 없는 브랜치(harness가 만든 `worktree-agent-*`)와, 로컬 이름이 PR 브랜치와 다른 브랜치를 준다. 스크립트가 기본 브랜치를 pull하고, 검증을 통과한 브랜치와 그 worktree를 지운다. 지울 worktree에서 돌던 개발 서버 등은 먼저 끈다. 출력 줄의 뜻은 스크립트 첫 주석에 있다. `KEPT`·`PULL_FAILED`·`NOT_SYNCED`·`ERROR`·`OTHER_WORKTREE`·`OTHER_BRANCH` 줄은 사용자에게 알린다.
 
 **완료 기준**: 출력에 `SYNCED`가 있고, 이번 작업의 브랜치마다 `DELETED`·`ABSENT`이거나 사용자에게 알린 `KEPT`이다.
