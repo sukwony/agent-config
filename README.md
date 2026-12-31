@@ -44,3 +44,7 @@ git clone https://github.com/sukwony/agent-config ~/agent-config
 ## 고치기
 
 리포 조건과 작성 기준은 `AGENTS.md`에 있다. `CLAUDE.md`는 `AGENTS.md`를 가리키는 symlink다.
+
+## 라이선스
+
+MIT. 전문은 `LICENSE`에 있다. `docs/agents/`의 문서는 [mattpocock/skills](https://github.com/mattpocock/skills)의 템플릿을 바탕으로 했으며, 원저작자의 MIT 고지는 `docs/agents/LICENSE`에 있다.
